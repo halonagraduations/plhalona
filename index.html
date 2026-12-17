@@ -2034,7 +2034,8 @@ window.HALONA_DEFAULT_CONTENT = {
   const LS_DEMO_PIN = 'halona-demo-pin';
   const LS_PKG = 'halona-packages-v1';
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const canVT = typeof document.startViewTransition === 'function' && !REDUCED;
+  // View Transitions dimatikan di HP/tablet sentuh (Safari iOS bikin foto kartu nge-zoom saat ganti tab)
+  const canVT = typeof document.startViewTransition === 'function' && !REDUCED && !window.matchMedia('(pointer: coarse)').matches;
 
   let sb = null, C = null, saved = null, admin = false, activeTab = 'personal';
   let PK = FALLBACK_PK, pkSource = 'fallback', extraCats = [];
@@ -2429,7 +2430,7 @@ window.HALONA_DEFAULT_CONTENT = {
     const im = pkgImg(p);
     const catT = (cats().find((c) => c.id === p.cat) || {}).title || '';
     return `
-    <article class="pkg ${p.highlight ? 'highlight' : ''} rv" style="--d:${i % 4};view-transition-name:pk-${i}" data-pkg="${i}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}" ${hidden ? 'hidden' : ''} tabindex="0" ${admin ? 'draggable="true"' : ''}>
+    <article class="pkg ${p.highlight ? 'highlight' : ''} rv" style="--d:${i % 4}" data-pkg="${i}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}" ${hidden ? 'hidden' : ''} tabindex="0" ${admin ? 'draggable="true"' : ''}>
       ${admin ? `<div class="pk-order a-only"><span class="pk-grip" title="Tarik untuk memindah">${ICON.grip} Geser</span><button class="mini" data-action="pkgmove" data-id="${esc(p.id)}" data-d="-1" aria-label="Pindah ke depan">◀</button><button class="mini" data-action="pkgmove" data-id="${esc(p.id)}" data-d="1" aria-label="Pindah ke belakang">▶</button></div>` : ''}
       <div class="pkg-media img-slot">
         <img data-img="${im.path}" src="${esc(im.src)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="800" height="600">
