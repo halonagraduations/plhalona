@@ -1038,6 +1038,86 @@ body.admin .pkg[draggable] { cursor: grab; }
   body:not(.admin) .hero > .hero-grid { width: auto; margin: 0 14px; box-sizing: border-box; }
 }
 
+/* ===== v19 ===== */
+.sheet-media .sm-slide:not(.is-vid) img { cursor: zoom-in; }
+.sheet-back ~ .lb, .lb { z-index: 200; }
+/* ikon video modern: kaca buram + cincin */
+.vl-play { width: 56px; height: 56px; margin: -28px 0 0 -28px; color: #fff; background: rgba(255, 255, 255, .18);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), 0 10px 30px -8px rgba(0, 0, 0, .45); }
+.vl-play::after { content: ''; position: absolute; inset: -7px; border-radius: inherit; border: 1.5px solid rgba(255, 255, 255, .35); opacity: 0; transform: scale(.85); transition: opacity .3s, transform .4s cubic-bezier(.2, .8, .2, 1); }
+.vl-play svg { width: 20px; height: 20px; margin-left: 2px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.25)); }
+.vl-play.sm { width: 38px; height: 38px; margin: -19px 0 0 -19px; } .vl-play.sm svg { width: 14px; height: 14px; }
+.vl-play.sm::after { inset: -5px; }
+.mosaic figure:hover .vl-play { transform: scale(1.06); background: var(--accent-grad); }
+.mosaic figure:hover .vl-play::after { opacity: 1; transform: scale(1); }
+.vlink::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,.25), transparent 60%); pointer-events: none; }
+.gt svg { width: 16px; height: 16px; }
+/* HP: tulisan beranda di tengah */
+@media (max-width: 760px) {
+  body:not(.admin) .hero > .hero-grid { justify-content: center; }
+  body:not(.admin) .hero .cols::after { top: 0; bottom: 0; height: auto; background: radial-gradient(120% 60% at 50% 50%, rgba(5,10,25,.78), rgba(5,10,25,.45) 70%, rgba(5,10,25,.3)); }
+  body:not(.admin) .hero .cols::before { display: none; }
+  body:not(.admin) .hero-copy { justify-items: center; text-align: center; }
+  body:not(.admin) .hero .h1 .morph-wrap { margin-inline: auto; }
+  body:not(.admin) .hero .lead { margin-inline: auto; max-width: 300px; }
+  body:not(.admin) .hero-actions { justify-content: center; }
+}
+
+/* ===== v19: mode admin lebih rapi ===== */
+.admin-bar { flex-wrap: nowrap; border-radius: 20px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 6px 6px 6px 14px; gap: 5px;
+  background: rgba(28, 28, 30, .92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.admin-bar::-webkit-scrollbar { display: none; }
+.admin-bar button { flex: none; white-space: nowrap; padding: 7px 13px; }
+.admin-bar .status { flex: none; font-size: 12.5px; }
+@media (max-width: 760px) {
+  .admin-bar { left: 10px; right: 10px; transform: none; max-width: none; justify-content: flex-start; bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: 18px; }
+  .admin-bar button { padding: 7px 11px; font-size: 12.5px; }
+  body.admin .appbar { display: none; }
+  body.admin { padding-bottom: 80px; }
+}
+/* beranda di mode admin */
+body.admin .hero { height: auto !important; min-height: 0 !important; max-height: none !important; padding: 28px 0 32px; }
+body.admin .hero > .hero-grid { height: auto; max-height: none; min-height: 0; align-items: center; }
+body.admin .hero .cols { height: 480px !important; overflow: hidden; background: var(--panel); }
+body.admin .hero .col > * { flex: none; }
+body.admin .hero-copy { gap: 14px; }
+body.admin .hero-copy .a-only { line-height: 1.5; }
+body.admin .hero .a-only[style*="grid-column"] { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) {
+  body.admin .hero > .hero-grid { display: flex; flex-direction: column; gap: 16px; width: calc(100% - 28px); }
+  body.admin .hero .cols { height: 300px !important; width: 100%; }
+  body.admin .hero .a-only[style*="grid-column"] { justify-content: center; text-align: center; }
+  body.admin .h1, body.admin .hero .h1 { font-size: 30px; }
+}
+/* tombol kecil admin konsisten: bulat, tidak melar */
+.tools { flex: none; align-items: flex-start; gap: 4px; flex-wrap: nowrap; }
+.tools .mini, .acc-b li > .mini.del, .acc .mini.del, .notes-list .mini { width: 26px; height: 26px; padding: 0; flex: none; display: inline-grid; place-items: center; border-radius: 50%; font-size: 11px; align-self: flex-start; }
+.acc-b li { align-items: flex-start; }
+/* kategori & add-on */
+.cat-row { flex-wrap: wrap; align-items: flex-start; }
+.cat-row > div { flex: 1; min-width: 0; }
+.cat-f { display: flex; flex-wrap: wrap; gap: 6px; }
+.aa-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px 12px; align-items: center; }
+.aa-name { min-width: 0; }
+.aa-price { min-width: 0; text-align: right; }
+.aa-cats { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .aa-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .aa-cats { grid-column: 1 / 2; }
+  .aa-row .tools { grid-column: 2; grid-row: 2; justify-self: end; }
+  .addon-admin { padding: 14px; }
+  .cat-admin { grid-template-columns: 1fr; }
+  .slide-ctl { width: 100%; }
+}
+body.admin .addon-admin, body.admin .cat-admin { display: grid !important; }
+body.admin .cat-admin { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+@media (max-width: 760px) {
+  body.admin .cat-admin { grid-template-columns: 1fr; }
+  .admin-bar .save { order: -2; } .admin-bar [data-action=revert] { order: -1; } .admin-bar .status { order: -3; }
+}
+body.admin .hero .cols { flex: none !important; }
+
 </style>
 </head>
 <body>
@@ -1269,7 +1349,7 @@ window.HALONA_DEFAULT_CONTENT = {
 (function () {
   'use strict';
   const ROOT = 'vault';
-  const DEFAULT_FOLDERS = ['Personal', 'Couple', 'Group', 'Video'];   // folder tetap, tidak bisa dihapus
+  const DEFAULT_FOLDERS = ['Personal', 'Personal Beauty', 'Personal Strobist', 'Couple', 'Group', 'Video'];   // folder tetap, tidak bisa dihapus
   const LINKS_FILE = '.links.json';   // daftar link video (YouTube/Drive/Vimeo) di folder Video
   const LS_DEMO = 'halona-demo-vault';
   const H = () => window.__HALONA;
@@ -1967,6 +2047,9 @@ window.HALONA_DEFAULT_CONTENT = {
   const autoOn = (k) => !C.autoVault || C.autoVault[k] !== false;
   const autoList = (k, folder) => (autoOn(k) && VA[folder] && VA[folder].length ? VA[folder] : null);
   const catFolder = (c) => (/couple/i.test(c.id || '') ? 'Couple' : /group/i.test(c.id || '') ? 'Group' : 'Personal');
+  // folder khusus per paket: Sakura & Samelia -> Personal Beauty, Strobist -> Personal Strobist
+  const pkgFolderRaw = (p) => (/sakura|samel+ia/i.test(p.name || '') ? 'Personal Beauty' : /strobist/i.test(`${p.name} ${p.type}`) ? 'Personal Strobist' : catFolder({ id: p.cat }));
+  const pkgFolder = (p) => { const f = pkgFolderRaw(p); return (VA[f] || []).some((u) => !isVideo(u)) ? f : catFolder({ id: p.cat }); };
   async function loadVault() {
     if (!window.HalonaVault || (!DEMO && !sb)) return;
     const next = {}; const pics = [];
@@ -2290,7 +2373,7 @@ window.HALONA_DEFAULT_CONTENT = {
       ${C.categories.map((c, ci) => `<div class="cat-row">
           <div><div ${E(`categories.${ci}.title`, 'Nama kategori')}>${esc(c.title)}</div>
           <div style="font-size:12px;color:var(--muted)" ${E(`categories.${ci}.subtitle`, 'Keterangan')}>${esc(c.subtitle)}</div></div>
-          <button class="mini" data-action="vaultfolder" data-folder="${catFolder(c)}">Folder ${catFolder(c)}</button>
+          <span class="cat-f">${[catFolder(c), ...(catFolder(c) === 'Personal' ? ['Personal Beauty', 'Personal Strobist'] : [])].map((f) => `<button class="mini" data-action="vaultfolder" data-folder="${f}">Folder ${f === 'Personal' ? f : f.replace('Personal ', '')}</button>`).join('')}</span>
         </div>`).join('')}
     </div>`;
   }
@@ -2317,8 +2400,9 @@ window.HALONA_DEFAULT_CONTENT = {
     const key = pkKey(p); const path = 'pkgImages.' + key;
     const custom = C.pkgImages && C.pkgImages[key];
     if (custom && !isDummy(custom)) return { src: custom, path };
-    const arr = autoOn('categories') ? (VA[catFolder({ id: p.cat })] || []).filter((u) => !isVideo(u)) : [];
-    if (arr.length) return { src: arr[p.k % arr.length], path };
+    const f = pkgFolder(p), special = f !== catFolder({ id: p.cat });
+    const arr = autoOn('categories') ? (VA[f] || []).filter((u) => !isVideo(u)) : [];
+    if (arr.length) return { src: arr[(special ? 0 : p.k) % arr.length], path };
     const n = packages().findIndex((x) => x.id === p.id);
     return { src: poolAt(Math.max(0, n), false), path };
   }
@@ -2415,7 +2499,7 @@ window.HALONA_DEFAULT_CONTENT = {
       </div>
       ${vids.length && !admin ? `<div class="gal-tabs rv" role="tablist">
         <button class="gt ${!vt0 ? 'on' : ''}" data-action="galtab" data-t="foto" role="tab">${ICON.photo}<span>Foto</span><small>${fotos.length}</small></button>
-        <button class="gt ${vt0 ? 'on' : ''}" data-action="galtab" data-t="video" role="tab">${ICON.play}<span>Video</span><small>${vids.length}</small></button>
+        <button class="gt ${vt0 ? 'on' : ''}" data-action="galtab" data-t="video" role="tab">${ICON.video}<span>Video</span><small>${vids.length}</small></button>
       </div>` : ''}
       <div class="mosaic ${vt0 ? 'is-video' : ''}">
         ${(admin ? [...vids, ...fotos] : items).map((it, i) => {
@@ -2718,11 +2802,9 @@ window.HALONA_DEFAULT_CONTENT = {
     const L = C.labels;
     const im = pkgImg(p);
     const catT = (cats().find((c) => c.id === p.cat) || {}).title || '';
-    const folderArr = autoOn('categories') ? (VA[catFolder({ id: p.cat })] || []) : [];
-    let slides = folderArr.length ? folderArr.slice() : POOL.map((x) => x.u);
-    if (!slides.length) slides = [im.src];
-    slides = slides.filter((u) => !isVideo(u));
-    let start = slides.indexOf(im.src); if (start < 0) { slides.unshift(im.src); start = 0; }
+    const folderArr = autoOn('categories') ? (VA[pkgFolder(p)] || []).filter((u) => !isVideo(u)) : [];
+    let slides = shuffle(folderArr.length ? folderArr.slice() : POOL.map((x) => x.u));
+    slides = slides.filter((u) => u !== im.src && !isVideo(u)); slides.unshift(im.src); let start = 0;
     const pv0 = pkgVideo(p); let vslide = null;
     if (pv0) { slides.unshift('__video__'); start = 0; vslide = pv0; }
     const back = document.createElement('div'); back.className = 'sheet-back';
@@ -2750,7 +2832,7 @@ window.HALONA_DEFAULT_CONTENT = {
         </div>
       </div>`;
     upgradeVideos(back);
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !$('.lb')) close(); };
     let closing = false;
     const close = () => {
       if (closing) return; closing = true;
@@ -2785,15 +2867,21 @@ window.HALONA_DEFAULT_CONTENT = {
       if (b.classList.contains('is-vid')) startVid(b);
       const cn = back.querySelector('.sm-count b'); if (cn) cn.textContent = k + 1; cur = k; plan();
     };
-    const plan = () => { clearTimeout(timer); if (sl.length > 1 && !isV(cur) && !REDUCED && document.body.contains(back)) timer = setTimeout(() => show(cur + 1, 1), dur()); };
+    const plan = () => { clearTimeout(timer); if (sl.length > 1 && !isV(cur) && !REDUCED && document.body.contains(back) && !$('.lb')) timer = setTimeout(() => show(cur + 1, 1), dur()); };
     const pv = back.querySelector('.sm-nav.prev'), nx = back.querySelector('.sm-nav.next');
     if (pv) pv.onclick = (e) => { e.stopPropagation(); show(cur - 1, -1); };
     if (nx) nx.onclick = (e) => { e.stopPropagation(); show(cur + 1, 1); };
     const media = back.querySelector('.sheet-media'); let sx = null;
+    media.addEventListener('click', (e) => {
+      if (e.target.closest('.sm-nav, button, a, iframe, video') || isV(cur)) return;
+      const photos = slides.filter((u) => u !== '__video__'); const at = Math.max(0, photos.indexOf(slides[cur]));
+      clearTimeout(timer); openLightbox(photos.map((u) => ({ type: 'img', src: u })), at);
+    });
     media.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
     media.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
-    const keyNav = (e) => { if (e.key === 'ArrowRight') show(cur + 1, 1); if (e.key === 'ArrowLeft') show(cur - 1, -1); };
+    const keyNav = (e) => { if ($('.lb')) return; if (e.key === 'ArrowRight') show(cur + 1, 1); if (e.key === 'ArrowLeft') show(cur - 1, -1); };
     document.addEventListener('keydown', keyNav);
+    back.addEventListener('lbclosed', plan);
     const obs = new MutationObserver(() => { if (!document.body.contains(back)) { clearTimeout(timer); document.removeEventListener('keydown', keyNav); obs.disconnect(); } });
     obs.observe(document.body, { childList: true });
     if (isV(cur)) startVid(sl[cur]);
@@ -2824,7 +2912,7 @@ window.HALONA_DEFAULT_CONTENT = {
       const nx = items[(cur + 1) % items.length]; if (nx && nx.type === 'img') { const im = new Image(); im.src = nx.src; }
     };
     const go = (d) => { cur = (cur + d + items.length) % items.length; paint(d); };
-    const close = () => { clearTimeout(timer); document.removeEventListener('keydown', onKey); back.classList.add('out'); setTimeout(() => { back.remove(); document.documentElement.classList.remove('sheet-open'); }, 220); };
+    const close = () => { clearTimeout(timer); document.removeEventListener('keydown', onKey); back.classList.add('out'); setTimeout(() => { back.remove(); const sh = $('.sheet-back'); if (sh) sh.dispatchEvent(new Event('lbclosed')); else document.documentElement.classList.remove('sheet-open'); }, 220); };
     const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
     back.addEventListener('click', (e) => {
       if (e.target.closest('.lb-x') || e.target === back || e.target === stage) return close();
@@ -3012,7 +3100,7 @@ window.HALONA_DEFAULT_CONTENT = {
   }
   function folderFor(path) {
     if (/^hero\./.test(path)) return 'Hero';
-    if (/^pkgImages\./.test(path)) { const p = packages().find((x) => 'pkgImages.' + pkKey(x) === path); return p ? catFolder({ id: p.cat }) : 'Personal'; }
+    if (/^pkgImages\./.test(path)) { const p = packages().find((x) => 'pkgImages.' + pkKey(x) === path); return p ? pkgFolderRaw(p) : 'Personal'; }
     if (/^gallery\./.test(path)) return 'Galeri';
     const m = path.match(/^categories\.(\d+)\./);
     if (m) { const id = (C.categories[+m[1]] || {}).id || ''; return /couple/i.test(id) ? 'Couple' : /group/i.test(id) ? 'Group' : 'Personal'; }
