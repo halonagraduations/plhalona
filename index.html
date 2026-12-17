@@ -874,6 +874,30 @@ html { scroll-behavior: auto; }
 @media (max-width: 760px) { .lb-item.is-frame.is-vert iframe { height: calc(100svh - 116px); width: auto; border-radius: 0; } }
 .lb-item.is-frame.is-vert iframe { height: calc(100svh - 120px); max-height: none; width: auto; aspect-ratio: 9 / 16; max-width: 100vw; background: #1a1a1c; }
 
+/* ===== v14 ===== */
+/* video di pop-up paket */
+.sm-slide.is-vid { background: #000; }
+.sm-slide.is-vid .sm-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(6px) brightness(.55); transform: scale(1.05); }
+.sm-slide.is-vid iframe, .sm-slide.is-vid video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: transparent; opacity: 0; transition: opacity .4s ease; }
+.sm-slide.is-vid.ready iframe, .sm-slide.is-vid.ready video { opacity: 1; }
+.sm-slide.is-vid.ready .h-load { opacity: 0; pointer-events: none; }
+/* loading khas Halona: logo + cincin gradasi berputar */
+.h-load { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; align-content: center; gap: 14px; color: rgba(255, 255, 255, .85); font-size: 12.5px; font-weight: 500; letter-spacing: .02em; transition: opacity .35s ease; }
+.h-load .h-ring { grid-area: 1 / 1; width: 76px; height: 76px; animation: hSpin 1.1s linear infinite; }
+.h-load .h-logo { grid-area: 1 / 1; width: 34px; height: 34px; filter: invert(1); animation: hPulse 1.6s ease-in-out infinite; }
+.h-load span { grid-area: 2 / 1; }
+@keyframes hSpin { to { transform: rotate(360deg); } }
+@keyframes hPulse { 50% { opacity: .55; transform: scale(.92); } }
+/* brankas: hapus folder tambahan */
+.v-frow { display: flex; align-items: center; gap: 2px; }
+.v-frow .v-folder { flex: 1; min-width: 0; }
+.v-fdel { flex: none; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; opacity: 0; transition: opacity .2s, background .2s; }
+.v-frow:hover .v-fdel { opacity: 1; }
+.v-fdel:hover { background: rgba(255, 59, 48, .12); color: #ff3b30; }
+@media (hover: none) { .v-fdel { opacity: .7; } }
+.sheet-media .h-load .h-logo { position: static; inset: auto; width: 34px; height: 34px; object-fit: contain; }
+@media (max-width: 760px) { .sheet-media:has(.sm-slide.is-vid.on) { aspect-ratio: 4 / 5; max-height: 62svh; } }
+
 </style>
 </head>
 <body>
@@ -1105,7 +1129,8 @@ window.HALONA_DEFAULT_CONTENT = {
 (function () {
   'use strict';
   const ROOT = 'vault';
-  const DEFAULT_FOLDERS = ['Personal', 'Couple', 'Group', 'Hero', 'Galeri', 'Lainnya'];
+  const DEFAULT_FOLDERS = ['Personal', 'Couple', 'Group', 'Video'];   // folder tetap, tidak bisa dihapus
+  const LINKS_FILE = '.links.json';   // daftar link video (YouTube/Drive/Vimeo) di folder Video
   const LS_DEMO = 'halona-demo-vault';
   const H = () => window.__HALONA;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1156,6 +1181,7 @@ window.HALONA_DEFAULT_CONTENT = {
         if (error) throw error;
         found = (data || []).filter((x) => !x.id && !x.name.startsWith('.')).map((x) => x.name);
       }
+      if (H().DEMO) found = found.filter((f) => !f.startsWith('__'));
       return [...new Set([...DEFAULT_FOLDERS, ...found])];
     },
     async files(folder) {
@@ -1218,6 +1244,31 @@ window.HALONA_DEFAULT_CONTENT = {
         await this.bucket().move(`${ROOT}/${from}/.thumbs/${n}${t}`, `${ROOT}/${to}/.thumbs/${n}${t}`);
       }
     },
+    // link video: null = belum pernah dibuat
+    async links() {
+      if (H().DEMO) { const d = await this.demo(); return Array.isArray(d.__links) ? d.__links : null; }
+      try {
+        const url = this.bucket().getPublicUrl(`${ROOT}/Video/${LINKS_FILE}`).data.publicUrl + '?t=' + Date.now();
+        const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) return null;
+        const j = await r.json(); return Array.isArray(j) ? j : null;
+      } catch (_) { return null; }
+    },
+    async saveLinks(arr) {
+      if (H().DEMO) { const d = await this.demo(); d.__links = arr; await this.saveDemo(d); return; }
+      const blob = new Blob([JSON.stringify(arr)], { type: 'application/json' });
+      const { error } = await this.bucket().upload(`${ROOT}/Video/${LINKS_FILE}`, blob, { contentType: 'application/json', cacheControl: '0', upsert: true });
+      if (error) throw error;
+    },
+    async deleteFolder(name) {
+      if (DEFAULT_FOLDERS.includes(name)) throw new Error('Folder bawaan tidak bisa dihapus');
+      if (H().DEMO) { const d = await this.demo(); delete d[name]; await this.saveDemo(d); return; }
+      const b = this.bucket(); const paths = [];
+      for (const sub of [`${ROOT}/${name}`, `${ROOT}/${name}/.thumbs`]) {
+        const { data } = await b.list(sub, { limit: 1000 });
+        (data || []).filter((x) => x.id).forEach((x) => paths.push(`${sub}/${x.name}`));
+      }
+      if (paths.length) { const { error } = await b.remove(paths); if (error) throw error; }
+    },
     async createFolder(name) {
       if (H().DEMO) { const d = (await this.demo()); d[name] ||= []; await this.saveDemo(d); return; }
       const { error } = await this.bucket().upload(`${ROOT}/${name}/.emptyFolderPlaceholder`, new Blob(['']), { contentType: 'text/plain', upsert: true });
@@ -1249,6 +1300,8 @@ window.HALONA_DEFAULT_CONTENT = {
     folder: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>',
     up: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
     x: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    film: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor"/></svg>',
+    link: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
     check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   };
 
@@ -1281,6 +1334,11 @@ window.HALONA_DEFAULT_CONTENT = {
       if (all) state.folders = await store.folders();
       state.busy = 'Memuat…'; draw();
       state.files = await store.files(state.folder);
+      if (state.folder === 'Video') {
+        let ls = await store.links();
+        if (ls === null) { ls = (H().defaultVideoLinks || []).slice(); try { await store.saveLinks(ls); } catch (_) {} }
+        state.links = ls;
+      } else state.links = [];
       state.busy = '';
     } catch (err) { state.busy = 'Gagal memuat: ' + (err.message || err); }
     draw();
@@ -1295,7 +1353,7 @@ window.HALONA_DEFAULT_CONTENT = {
         <div class="v-title">Brankas <span class="hl">Foto</span></div>
         <div class="v-sub">${H().DEMO ? 'Mode demo (browser)' : 'Supabase Storage'}</div>
         <nav class="v-folders">
-          ${s.folders.map((f) => `<button class="v-folder ${f === s.folder ? 'on' : ''}" data-v="folder" data-f="${esc(f)}">${ICO.folder}<span>${esc(f)}</span></button>`).join('')}
+          ${s.folders.map((f) => `<div class="v-frow"><button class="v-folder ${f === s.folder ? 'on' : ''}" data-v="folder" data-f="${esc(f)}">${f === 'Video' ? ICO.film : ICO.folder}<span>${esc(f)}</span></button>${DEFAULT_FOLDERS.includes(f) ? '' : `<button class="v-fdel" data-v="delfolder" data-f="${esc(f)}" title="Hapus folder" aria-label="Hapus folder ${esc(f)}">${ICO.x}</button>`}</div>`).join('')}
         </nav>
         <button class="v-new" data-v="newfolder">+ Folder baru</button>
       </aside>
@@ -1309,13 +1367,21 @@ window.HALONA_DEFAULT_CONTENT = {
               <select class="v-move" data-v="move"><option value="">Pindah ke…</option>${s.folders.filter((f) => f !== s.folder).map((f) => `<option>${esc(f)}</option>`).join('')}</select>
               <button class="v-btn danger" data-v="delete">Hapus (${s.sel.size})</button>
               ${files.every((f) => s.sel.has(f.name)) ? '' : '<button class="v-btn" data-v="clearsel">Batal pilih</button>'}` : ''}
+            ${s.folder === 'Video' ? `<button class="v-btn" data-v="addlink">${ICO.link} Tambah link</button>` : ''}
             <button class="v-btn dark" data-v="upload">${ICO.up} Upload</button>
             <button class="v-close" data-v="close" aria-label="Tutup">${ICO.x}</button>
           </div>
         </header>
         ${s.pick ? '<div class="v-hint">Klik foto atau video untuk memakainya. Upload dulu kalau belum ada.</div>' : '<div class="v-hint">Tarik & lepas foto atau video ke sini untuk upload. Centang untuk hapus atau pindah folder.</div>'}
-        ${s.busy ? `<div class="v-empty">${esc(s.busy)}</div>` : files.length ? `
+        ${s.folder === 'Video' && !s.busy ? `<div class="v-hint">Video di atas 50 MB: upload ke YouTube (Unlisted) atau Google Drive, lalu klik <b>Tambah link</b>. Link langsung tampil di website tanpa perlu Simpan.</div>` : ''}
+        ${s.busy ? `<div class="v-empty">${esc(s.busy)}</div>` : (files.length || (s.links || []).length) ? `
           <div class="v-grid">
+            ${(s.links || []).map((l, i) => { const p = H().parseVideoLink(l.url) || {}; const key = 'link:' + i; return `
+              <figure class="v-tile ${s.sel.has(key) ? 'sel' : ''}" data-v="ltile" data-n="${key}">
+                <div class="v-vph">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div><span class="v-vid">${ICO.play} ${p.kind === 'drive' ? 'Drive' : p.kind === 'vimeo' ? 'Vimeo' : 'YouTube'}</span>
+                <button class="v-check" data-v="check" data-n="${key}" aria-label="Pilih">${ICO.check}</button>
+                <figcaption><span>${esc(l.title || l.url)}</span><small>link</small></figcaption>
+              </figure>`; }).join('')}
             ${files.map((f) => `
               <figure class="v-tile ${s.sel.has(f.name) ? 'sel' : ''}" data-v="tile" data-n="${esc(f.name)}">
                 ${(f.video || isVid(f.name))
@@ -1348,16 +1414,39 @@ window.HALONA_DEFAULT_CONTENT = {
         const n = slug(prompt('Nama folder baru (misal: Wisuda UGM 2027)') || ''); if (!n) return;
         try { await store.createFolder(n); s.folder = n; await refresh(true); } catch (err) { alert('Gagal membuat folder: ' + (err.message || err)); }
       } else if (v === 'upload') pickFiles();
+      else if (v === 'addlink') {
+        const url = (prompt('Tempel link video YouTube, Google Drive, atau Vimeo:') || '').trim(); if (!url) return;
+        if (!H().parseVideoLink(url)) { alert('Link belum dikenali. Pakai link YouTube (termasuk Shorts), Google Drive (file/d/...), atau Vimeo.'); return; }
+        const title = (prompt('Judul video (boleh dikosongkan):') || '').trim();
+        try { s.links = [{ url, title }, ...(s.links || [])]; await store.saveLinks(s.links); draw(); H().toast('Link video ditambahkan'); } catch (err) { alert('Gagal menyimpan link: ' + (err.message || err)); }
+      }
+      else if (v === 'delfolder') {
+        e.stopPropagation(); const f = t.dataset.f;
+        if (!confirm(`Hapus folder "${f}" beserta semua isinya? Tidak bisa dibatalkan.`)) return;
+        try { await store.deleteFolder(f); if (s.folder === f) s.folder = 'Personal'; s.sel.clear(); await refresh(true); H().toast('Folder dihapus'); } catch (err) { alert('Gagal menghapus folder: ' + (err.message || err)); }
+      }
+      else if (v === 'ltile') {
+        const key = t.dataset.n; const l = (s.links || [])[+key.split(':')[1]]; if (!l) return;
+        if (s.sel.size) { s.sel.has(key) ? s.sel.delete(key) : s.sel.add(key); draw(); return; }
+        if (s.pick) { close(l.url); return; }
+        window.open(l.url, '_blank', 'noopener');
+      }
       else if (v === 'check') { e.stopPropagation(); const n = t.dataset.n; s.sel.has(n) ? s.sel.delete(n) : s.sel.add(n); draw(); }
       else if (v === 'clearsel') { s.sel.clear(); draw(); }
       else if (v === 'selall') {
-        const vis = visible(); const all = vis.every((f) => s.sel.has(f.name));
-        if (all) vis.forEach((f) => s.sel.delete(f.name)); else vis.forEach((f) => s.sel.add(f.name));
+        const vis = [...visible().map((f) => f.name), ...(s.links || []).map((_, i) => 'link:' + i)]; const all = vis.every((n) => s.sel.has(n));
+        if (all) vis.forEach((n) => s.sel.delete(n)); else vis.forEach((n) => s.sel.add(n));
         draw();
       }
       else if (v === 'delete') {
         if (!confirm(`Hapus ${s.sel.size} file dari brankas? File yang sedang dipakai di website akan hilang.`)) return;
-        try { await store.remove(s.folder, [...s.sel]); s.sel.clear(); refresh(); H().toast('File dihapus'); } catch (err) { alert('Gagal menghapus: ' + (err.message || err)); }
+        try {
+          const lk = [...s.sel].filter((n) => n.startsWith('link:')).map((n) => +n.split(':')[1]);
+          const fl = [...s.sel].filter((n) => !n.startsWith('link:'));
+          if (lk.length) { s.links = (s.links || []).filter((_, i) => !lk.includes(i)); await store.saveLinks(s.links); }
+          if (fl.length) await store.remove(s.folder, fl);
+          s.sel.clear(); refresh(); H().toast('Dihapus');
+        } catch (err) { alert('Gagal menghapus: ' + (err.message || err)); }
       } else if (v === 'tile') {
         const f = s.files.find((x) => x.name === t.dataset.n); if (!f) return;
         if (s.sel.size) { s.sel.has(f.name) ? s.sel.delete(f.name) : s.sel.add(f.name); draw(); return; }
@@ -1368,7 +1457,8 @@ window.HALONA_DEFAULT_CONTENT = {
     box.addEventListener('change', async (e) => {
       if (e.target.dataset.v !== 'move' || !e.target.value) return;
       const to = e.target.value, s = state;
-      try { await store.move(s.folder, to, [...s.sel]); H().toast(`${s.sel.size} file dipindah ke ${to}`); s.sel.clear(); refresh(); } catch (err) { alert('Gagal memindah: ' + (err.message || err)); }
+      const names = [...s.sel].filter((n) => !n.startsWith('link:')); if (!names.length) { alert('Link video tidak bisa dipindah folder.'); e.target.value = ''; return; }
+      try { await store.move(s.folder, to, names); H().toast(`${s.sel.size} file dipindah ke ${to}`); s.sel.clear(); refresh(); } catch (err) { alert('Gagal memindah: ' + (err.message || err)); }
     });
     let dragN = 0;
     box.addEventListener('dragenter', (e) => { e.preventDefault(); dragN++; box.classList.add('dragging'); });
@@ -1629,7 +1719,7 @@ window.HALONA_DEFAULT_CONTENT = {
       ${SECTIONS.map(([k, l]) => `<label class="i-switch"><span>${l}</span><input type="checkbox" data-sec="${k}" ${S[k] !== false ? 'checked' : ''}><i></i></label>`).join('')}
       <div class="i-h">Foto otomatis dari brankas</div>
       <div class="i-note">Kalau aktif, isi folder brankas langsung tampil di website. Upload, hapus, atau pindah foto di brankas dan website ikut berubah. Kalau folder kosong, foto manual yang dipakai.</div>
-      ${[['hero', 'Hero ← folder Hero'], ['gallery', 'Galeri ← folder Galeri'], ['categories', 'Foto kategori ← Personal / Couple / Group']].map(([k, l]) => `<label class="i-switch"><span>${l}</span><input type="checkbox" data-auto="${k}" ${(H().C.autoVault || {})[k] !== false ? 'checked' : ''}><i></i></label>`).join('')}
+      ${[['hero', 'Hero ← foto acak brankas'], ['gallery', 'Galeri ← video + foto brankas'], ['categories', 'Foto kategori ← Personal / Couple / Group']].map(([k, l]) => `<label class="i-switch"><span>${l}</span><input type="checkbox" data-auto="${k}" ${(H().C.autoVault || {})[k] !== false ? 'checked' : ''}><i></i></label>`).join('')}
       <div class="i-h">Gaya yang sudah diatur</div>
       <div class="i-note">${Object.keys(H().C.styles || {}).length} elemen punya gaya khusus.</div>
       <div class="i-group"><button class="i-btn" data-act="resetall">Hapus semua gaya khusus</button></div>`;
@@ -1724,7 +1814,9 @@ window.HALONA_DEFAULT_CONTENT = {
   const LS_VA = 'halona-vault-auto-v1';
   let VAT = {};   // thumbnail per folder (untuk hero, lebih ringan)
   let VA = (() => { try { if (!(window.HALONA_CONFIG || {}).SUPABASE_URL || !(window.HALONA_CONFIG || {}).SUPABASE_ANON_KEY) { localStorage.removeItem(LS_VA); return {}; } return JSON.parse(localStorage.getItem(LS_VA) || '{}'); } catch (_) { return {}; } })();
-  const AUTO_FOLDERS = ['Hero', 'Galeri', 'Personal', 'Couple', 'Group', 'Lainnya'];
+  let AUTO_FOLDERS = ['Personal', 'Couple', 'Group', 'Video'];
+  const LS_VL = 'halona-vault-links-v1';
+  let VLINKS = (() => { try { return JSON.parse(localStorage.getItem(LS_VL) || 'null'); } catch (_) { return null; } })();
   const LS_POOL = 'halona-vault-pool-v1';
   let POOL = (() => { try { return JSON.parse(localStorage.getItem(LS_POOL) || '[]'); } catch (_) { return []; } })(); // [{u: full, t: thumb}] foto saja, acak
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -1738,6 +1830,9 @@ window.HALONA_DEFAULT_CONTENT = {
   async function loadVault() {
     if (!window.HalonaVault || (!DEMO && !sb)) return;
     const next = {}; const pics = [];
+    try { AUTO_FOLDERS = await HalonaVault.store.folders(); } catch (_) {}
+    let vl = null; try { vl = await HalonaVault.store.links(); } catch (_) {}
+    const linksChanged = JSON.stringify(vl) !== JSON.stringify(VLINKS); VLINKS = vl; if (!DEMO) { try { localStorage.setItem(LS_VL, JSON.stringify(vl)); } catch (_) {} }
     await Promise.all(AUTO_FOLDERS.map(async (f) => {
       try {
         const fs = await HalonaVault.store.files(f); next[f] = fs.map((x) => x.url); VAT[f] = fs.map((x) => (x.video ? x.url : x.thumb || x.url));
@@ -1747,7 +1842,7 @@ window.HALONA_DEFAULT_CONTENT = {
     const key = (a) => a.map((x) => x.u).sort().join('|');
     const poolChanged = key(pics) !== key(POOL);
     if (poolChanged) { POOL = shuffle(pics); if (!DEMO) { try { localStorage.setItem(LS_POOL, JSON.stringify(POOL)); } catch (_) {} } }
-    const changed = poolChanged || JSON.stringify(next) !== JSON.stringify(VA);
+    const changed = linksChanged || poolChanged || JSON.stringify(next) !== JSON.stringify(VA);
     VA = next; if (!DEMO) { try { localStorage.setItem(LS_VA, JSON.stringify(VA)); } catch (_) {} }
     if (changed) rerender();
   }
@@ -1983,7 +2078,7 @@ window.HALONA_DEFAULT_CONTENT = {
     const card = (src, gi, k) => `
       <div class="ph-card img-slot">
         <img data-img="${heroAuto ? 'auto.Hero.' : 'hero.images.'}${gi}" src="${esc(src)}" alt="" loading="${k < 2 ? 'eager' : 'lazy'}" decoding="async" width="520" height="680">
-        ${admin ? (heroAuto ? autoBtn('Hero') : imgSlotBtn('hero.images.' + gi) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px" data-action="del" data-path="hero.images" data-i="${gi}">✕</button>`) : ''}
+        ${admin ? (heroAuto ? autoBtn('Personal') : imgSlotBtn('hero.images.' + gi) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px" data-action="del" data-path="hero.images" data-i="${gi}">✕</button>`) : ''}
       </div>`;
     const col = (off, cls) => {
       const items = imgs.map((src, gi) => [src, gi]).filter(([, gi]) => gi % 2 === off).map(([src, gi], k) => card(src, gi, k));
@@ -2002,7 +2097,7 @@ window.HALONA_DEFAULT_CONTENT = {
         </div>
       </div>
       <div class="cols rv" style="--d:1">${col(0, '')}${col(1, 'down')}</div>
-      ${admin ? `<div class="a-only" style="grid-column:1/-1;justify-content:flex-end;align-items:center">${heroAuto ? '<span style="font-size:12px;opacity:.7;margin-right:8px">Slideshow mengambil foto acak dari seluruh brankas</span><button class="mini solid" data-action="vaultfolder" data-folder="Hero">Kelola folder Hero</button>' : '<button class="mini solid" data-action="add" data-path="hero.images" data-tpl="image">+ foto hero</button>'}</div>` : ''}
+      ${admin ? `<div class="a-only" style="grid-column:1/-1;justify-content:flex-end;align-items:center">${heroAuto ? '<span style="font-size:12px;opacity:.7;margin-right:8px">Slideshow mengambil foto acak dari seluruh brankas</span><button class="mini solid" data-action="vaultfolder" data-folder="Personal">Buka brankas</button>' : '<button class="mini solid" data-action="add" data-path="hero.images" data-tpl="image">+ foto hero</button>'}</div>` : ''}
     </div></section>`;
   }
 
@@ -2077,7 +2172,7 @@ window.HALONA_DEFAULT_CONTENT = {
     const key = pkKey(p); const path = 'pkgImages.' + key;
     const custom = C.pkgImages && C.pkgImages[key];
     if (custom && !isDummy(custom)) return { src: custom, path };
-    const arr = autoOn('categories') ? (VA[catFolder({ id: p.cat })] || []) : [];
+    const arr = autoOn('categories') ? (VA[catFolder({ id: p.cat })] || []).filter((u) => !isVideo(u)) : [];
     if (arr.length) return { src: arr[p.k % arr.length], path };
     const n = packages().findIndex((x) => x.id === p.id);
     return { src: poolAt(Math.max(0, n), false), path };
@@ -2144,13 +2239,19 @@ window.HALONA_DEFAULT_CONTENT = {
     }
     return null;
   }
+  const videoLinks = () => (Array.isArray(VLINKS) ? VLINKS : (DEFAULT.videoLinks || []));
+  function videoList() {
+    const links = videoLinks().map((v) => { const p = parseVideoLink(v.url); return p ? { type: 'link', title: v.title || '', url: v.url, ...p } : null; }).filter(Boolean);
+    const ups = (VA.Video || []).filter(isVideo).map((src, i) => ({ type: 'video', src, thumb: (VAT.Video || [])[i] && !isVideo(VAT.Video[i]) ? VAT.Video[i] : '' }));
+    return [...links, ...ups];
+  }
   // item galeri: link video dulu, lalu foto/video dari brankas
   function galleryItems() {
     const G = C.gallery;
-    const autoG = autoOn('gallery') ? ((VA.Galeri && VA.Galeri.length) ? VA.Galeri : POOL.map((x) => x.u)).slice(0, 40) : null;
+    const autoG = autoOn('gallery') ? POOL.map((x) => x.u).slice(0, 40) : null;
     const gImgs = autoG || (G.images || []).map((u, i) => real(u, i + 10, false));
-    const vids = (C.videoLinks || []).map((v, vi) => { const p = parseVideoLink(v.url); return p ? { type: 'link', vi, title: v.title || '', ...p } : null; }).filter(Boolean);
-    return { autoG, gImgs, items: [...vids, ...gImgs.map((src, i) => ({ type: isVideo(src) ? 'video' : 'img', src, gi: i }))] };
+    const vids = videoList().map((v, vi) => (v.type === 'video' ? { ...v, type: 'vfile', vi } : { ...v, vi }));
+    return { autoG, gImgs, items: [...vids, ...gImgs.filter((u) => !isVideo(u)).map((src, i) => ({ type: 'img', src, gi: i }))] };
   }
   const GAL_N = 6; let galOpen = false;
   function renderGallery() {
@@ -2167,17 +2268,18 @@ window.HALONA_DEFAULT_CONTENT = {
       <div class="mosaic">
         ${items.map((it, i) => {
           const more = i >= GAL_N && !galOpen && !admin ? 'more' : '';
+          if (it.type === 'vfile') return `<figure class="vlink rv ${more}" style="--d:${i % 3}" ${admin ? '' : `data-action="lb" data-i="${i}" role="button" tabindex="0"`}><span class="vl-bg"></span>${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="vl-play">${ICON.play}</span></figure>`;
           if (it.type === 'link') return `<figure class="vlink rv ${more} ${it.vertical ? 'vert' : ''}" style="--d:${i % 3}" ${admin ? '' : `data-action="lb" data-i="${i}" role="button" tabindex="0"`}>
             <span class="vl-bg"></span>${it.thumb ? `<img src="${esc(it.thumb)}" alt="${esc(it.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
             <span class="vl-play">${ICON.play}</span>${it.title ? `<figcaption>${esc(it.title)}</figcaption>` : ''}
-            ${admin ? `<button class="mini del a-only" style="position:absolute;right:10px;top:10px;background:#fff" data-action="del" data-path="videoLinks" data-i="${it.vi}">✕</button>` : ''}</figure>`;
+</figure>`;
           return `<figure class="img-slot rv ${more}" style="--d:${i % 3}" ${admin ? '' : `data-action="lb" data-i="${i}" role="button" tabindex="0"`}><img data-img="${autoG ? 'auto.Galeri.' : 'gallery.images.'}${it.gi}" src="${esc(it.src)}" alt="" loading="lazy" decoding="async" width="600" height="760">
           ${it.type === 'video' && !admin ? `<span class="vl-play sm">${ICON.play}</span>` : ''}
-          ${admin ? (autoG ? autoBtn('Galeri') : imgSlotBtn('gallery.images.' + it.gi) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px;background:#fff" data-action="del" data-path="gallery.images" data-i="${it.gi}">✕</button>`) : ''}</figure>`;
+          ${admin ? (autoG ? autoBtn('Personal') : imgSlotBtn('gallery.images.' + it.gi) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px;background:#fff" data-action="del" data-path="gallery.images" data-i="${it.gi}">✕</button>`) : ''}</figure>`;
         }).join('')}
       </div>
       ${!admin && !galOpen && items.length > GAL_N ? `<div class="gal-more"><button class="btn btn-soft" data-action="galmore">Lihat ${items.length - GAL_N} lainnya ${ICON.chev}</button></div>` : ''}
-      ${admin ? `<div class="a-only" style="margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap"><button class="mini solid" data-action="addvideo">+ link video (YouTube / Drive)</button>${autoG ? '<span style="font-size:12px;opacity:.7">Foto diambil otomatis dari folder Galeri di brankas (terbaru di depan)</span><button class="mini solid" data-action="vaultfolder" data-folder="Galeri">Kelola folder Galeri</button>' : '<button class="mini solid" data-action="add" data-path="gallery.images" data-tpl="image">+ foto galeri</button>'}</div>` : ''}
+      ${admin ? `<div class="a-only" style="margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap"><button class="mini solid" data-action="vaultfolder" data-folder="Video">Kelola video (folder Video di brankas)</button>${autoG ? '<span style="font-size:12px;opacity:.7">Foto galeri diambil acak dari seluruh brankas</span>' : '<button class="mini solid" data-action="add" data-path="gallery.images" data-tpl="image">+ foto galeri</button>'}</div>` : ''}
     </div></section>`;
   }
 
@@ -2380,6 +2482,8 @@ window.HALONA_DEFAULT_CONTENT = {
     e.preventDefault(); scrollToId(id); history.replaceState(null, '', '#' + id);
   });
   window.addEventListener('load', () => { const h = location.hash.slice(1); if (h && document.getElementById(h)) setTimeout(() => scrollToId(h, false), 300); });
+  document.addEventListener('pointerover', (e) => { const c = e.target.closest && e.target.closest('.pkg'); if (c) { const p = packages()[+c.dataset.pkg]; if (p && isVideoPkg(p)) warmVideo(); } }, { passive: true });
+  document.addEventListener('touchstart', (e) => { const c = e.target.closest && e.target.closest('.pkg'); if (c) warmVideo(); }, { passive: true });
   // titik asal animasi tekan = posisi jari / kursor
   document.addEventListener('pointerdown', (e) => {
     const el = e.target.closest && e.target.closest('.btn, .icon-btn, .tab, .sm-nav, .mini, .pkg, .nav-links a, .acc-h, .app-ic');
@@ -2416,6 +2520,21 @@ window.HALONA_DEFAULT_CONTENT = {
   }
 
   /* ---------------- detail sheet (morph dari kartu) ---------------- */
+  const isVideoPkg = (p) => /video|reels|cinematic/i.test(`${p.type} ${p.name}`);
+  function pkgVideo(p) {
+    const vids = videoList(); if (!vids.length || !isVideoPkg(p)) return null;
+    const vp = packages().filter(isVideoPkg); const n = Math.max(0, vp.findIndex((x) => x.id === p.id));
+    return vids[n % vids.length];
+  }
+  // percepat: buka koneksi ke YouTube sebelum kartu diklik
+  let warmed = false;
+  function warmVideo() {
+    if (warmed) return; warmed = true;
+    ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://i.ytimg.com', 'https://www.google.com', 'https://googleads.g.doubleclick.net', 'https://static.doubleclick.net', 'https://jnn-pa.googleapis.com']
+      .forEach((h) => { const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.appendChild(l); });
+  }
+  const loaderHTML = () => `<div class="h-load" aria-label="Memuat video"><svg viewBox="0 0 64 64" class="h-ring"><defs><linearGradient id="hlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle cx="32" cy="32" r="28" fill="none" stroke="url(#hlg)" stroke-width="3" stroke-linecap="round" stroke-dasharray="60 176"/></svg><img src="${esc(C.brand.logoIcon)}" alt="" class="h-logo"><span>Memuat video…</span></div>`;
+
   function openSheet(card) {
     const p = packages()[+card.dataset.pkg]; if (!p) return;
     const L = C.labels;
@@ -2424,13 +2543,18 @@ window.HALONA_DEFAULT_CONTENT = {
     const folderArr = autoOn('categories') ? (VA[catFolder({ id: p.cat })] || []) : [];
     let slides = folderArr.length ? folderArr.slice() : POOL.map((x) => x.u);
     if (!slides.length) slides = [im.src];
+    slides = slides.filter((u) => !isVideo(u));
     let start = slides.indexOf(im.src); if (start < 0) { slides.unshift(im.src); start = 0; }
+    const pv0 = pkgVideo(p); let vslide = null;
+    if (pv0) { slides.unshift('__video__'); start = 0; vslide = pv0; }
     const back = document.createElement('div'); back.className = 'sheet-back';
     back.innerHTML = `
       <div class="sheet ${p.highlight ? 'highlight' : ''}" role="dialog" aria-modal="true" aria-label="${esc(p.name)}">
         <button class="close" aria-label="Tutup">${ICON.x}</button>
         <div class="sheet-media">
-          <div class="sm-track">${slides.map((u, k) => `<div class="sm-slide ${k === start ? 'on' : ''}" data-k="${k}">${isVideo(u) ? `<video src="${esc(u)}" muted playsinline loop preload="metadata"></video>` : `<img src="${esc(u)}" alt="${esc(p.name)}" ${Math.abs(k - start) > 1 ? 'loading="lazy"' : ''} decoding="async">`}</div>`).join('')}</div>
+          <div class="sm-track">${slides.map((u, k) => `<div class="sm-slide ${k === start ? 'on' : ''} ${u === '__video__' ? 'is-vid' : ''}" data-k="${k}">${u === '__video__'
+            ? `${vslide.thumb ? `<img class="sm-poster" src="${esc(vslide.thumb)}" alt="" decoding="async">` : ''}${loaderHTML()}${vslide.type === 'link' ? `<iframe data-src="${esc(vslide.embed)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(p.name)}"></iframe>` : `<video data-src="${esc(vslide.src)}" playsinline controls preload="auto"></video>`}`
+            : `<img src="${esc(u)}" alt="${esc(p.name)}" ${Math.abs(k - start) > 1 ? 'loading="lazy"' : ''} decoding="async">`}</div>`).join('')}</div>
           ${slides.length > 1 ? `<button class="sm-nav prev" aria-label="Foto sebelumnya">${ICON.chevL}</button><button class="sm-nav next" aria-label="Foto berikutnya">${ICON.chev}</button>
           <div class="sm-count"><b>${start + 1}</b> / ${slides.length}</div>` : ''}
           <span class="pkg-type">${typeIcon(p.type)}${esc(p.type)}</span>
@@ -2465,13 +2589,22 @@ window.HALONA_DEFAULT_CONTENT = {
     // slideshow foto
     const sl = $$('.sm-slide', back); let cur = start, timer = null;
     const dur = () => Math.max(2, +(C.theme.slide || 4)) * 1000;
-    const isV = (k) => !!sl[k] && !!sl[k].querySelector('video');
+    const isV = (k) => !!sl[k] && sl[k].classList.contains('is-vid');
+    const startVid = (slide) => {
+      const f = slide.querySelector('iframe, video'); if (!f) return;
+      slide.classList.remove('ready');
+      const ready = () => setTimeout(() => slide.classList.add('ready'), 250);
+      if (f.tagName === 'IFRAME') { f.onload = ready; f.src = f.dataset.src; }
+      else { f.oncanplay = ready; f.onplaying = ready; f.src = f.dataset.src; f.play().catch(() => { f.muted = true; f.play().catch(() => {}); }); }
+      setTimeout(() => slide.classList.add('ready'), 9000);   // jangan biarkan loading selamanya
+    };
+    const stopVid = (slide) => { const f = slide.querySelector('iframe, video'); if (!f) return; if (f.tagName === 'VIDEO') f.pause(); f.removeAttribute('src'); slide.classList.remove('ready'); };
     const show = (k, dir) => {
       if (!sl.length) return; k = (k + sl.length) % sl.length; if (k === cur) return;
       const a = sl[cur], b = sl[k];
       a.classList.remove('on', 'from-l', 'from-r'); b.classList.remove('from-l', 'from-r'); b.classList.add('on', dir < 0 ? 'from-l' : 'from-r');
-      const av = a.querySelector('video'); if (av) av.pause();
-      const bv = b.querySelector('video'); if (bv) bv.play().catch(() => {});
+      if (isV(cur)) stopVid(a);
+      if (b.classList.contains('is-vid')) startVid(b);
       const cn = back.querySelector('.sm-count b'); if (cn) cn.textContent = k + 1; cur = k; plan();
     };
     const plan = () => { clearTimeout(timer); if (sl.length > 1 && !isV(cur) && !REDUCED && document.body.contains(back)) timer = setTimeout(() => show(cur + 1, 1), dur()); };
@@ -2485,7 +2618,7 @@ window.HALONA_DEFAULT_CONTENT = {
     document.addEventListener('keydown', keyNav);
     const obs = new MutationObserver(() => { if (!document.body.contains(back)) { clearTimeout(timer); document.removeEventListener('keydown', keyNav); obs.disconnect(); } });
     obs.observe(document.body, { childList: true });
-    if (isV(cur)) { const v = sl[cur].querySelector('video'); v.play().catch(() => {}); }
+    if (isV(cur)) startVid(sl[cur]);
     plan();
   }
 
@@ -2503,7 +2636,7 @@ window.HALONA_DEFAULT_CONTENT = {
       clearTimeout(timer);
       const it = items[cur];
       const el = it.type === 'link' ? `<iframe src="${esc(it.embed)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="${esc(it.title || 'Video')}"></iframe>`
-        : it.type === 'video' ? `<video src="${esc(it.src)}" controls autoplay playsinline></video>`
+        : (it.type === 'video' || it.type === 'vfile') ? `<video src="${esc(it.src)}" controls autoplay playsinline></video>`
         : `<img src="${esc(it.src)}" alt="">`;
       stage.innerHTML = `<div class="lb-item ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''} ${it.type === 'link' ? 'is-frame' : ''} ${it.vertical ? 'is-vert' : ''}">${el}</div>`;
       back.querySelector('.lb-count').textContent = `${cur + 1} / ${items.length}`;
@@ -2637,12 +2770,6 @@ window.HALONA_DEFAULT_CONTENT = {
     if (act === 'acc') { a.closest('.acc').classList.toggle('open'); return; }
     if (act === 'logo') { e.preventDefault(); if (admin) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } openPin(); return; }
     if (!admin) return;
-    if (act === 'addvideo') {
-      const url = prompt('Tempel link video YouTube, Google Drive, atau Vimeo:'); if (!url) return;
-      if (!parseVideoLink(url)) { toast('Link belum dikenali. Pakai link YouTube, Google Drive (file/d/...), atau Vimeo.'); return; }
-      const title = prompt('Judul video (boleh dikosongkan):') || '';
-      (C.videoLinks ||= []).unshift({ url: url.trim(), title }); rerender(); toast('Video ditambahkan. Jangan lupa Simpan.'); return;
-    }
     if (act === 'addoncat') {
       const a = C.addons[+e.target.closest('[data-action]').dataset.i]; const c = e.target.closest('[data-action]').dataset.c;
       const cs = list(a.cats); a.cats = (cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c]).join(', ');
@@ -2914,7 +3041,7 @@ window.HALONA_DEFAULT_CONTENT = {
 
   window.__HALONA = {
     get C() { return C; }, get sb() { return sb; }, CFG, DEMO,
-    rerender: () => rerender(), refreshBar: () => refreshBar(), toast, compressImage, pickImage: (p, sl) => pickImage(p, sl),
+    rerender: () => rerender(), refreshBar: () => refreshBar(), toast, parseVideoLink: (u) => parseVideoLink(u), get defaultVideoLinks() { return DEFAULT.videoLinks || []; }, compressImage, pickImage: (p, sl) => pickImage(p, sl),
   };
 
   window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
