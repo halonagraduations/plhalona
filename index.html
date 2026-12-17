@@ -898,6 +898,68 @@ html { scroll-behavior: auto; }
 .sheet-media .h-load .h-logo { position: static; inset: auto; width: 34px; height: 34px; object-fit: contain; }
 @media (max-width: 760px) { .sheet-media:has(.sm-slide.is-vid.on) { aspect-ratio: 4 / 5; max-height: 62svh; } }
 
+/* ===== v15 ===== */
+/* tab Foto / Video di galeri */
+.gal-tabs { display: flex; gap: 4px; width: fit-content; margin: -8px auto 22px; padding: 4px; border-radius: 999px; background: var(--seg); }
+.gt { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 8px 18px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted);
+  transition: background .24s, color .24s, box-shadow .24s, transform .22s cubic-bezier(.2, .8, .2, 1); }
+.gt svg { width: 16px; height: 16px; }
+.gt small { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--seg); }
+.gt.on { background: var(--seg-ind); color: var(--text); font-weight: 600; box-shadow: 0 3px 10px rgba(0, 0, 0, .1); }
+.gt.on svg { color: var(--accent); }
+.gt:active { transform: scale(.95); }
+.mosaic.is-video { grid-template-columns: repeat(4, 1fr); }
+.mosaic.is-video .vlink { aspect-ratio: 9 / 16; }
+@media (max-width: 900px) { .mosaic.is-video { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) { .mosaic.is-video { grid-template-columns: repeat(2, 1fr); } }
+
+/* admin: urutan kartu paket */
+.pk-order { position: absolute; z-index: 5; top: -14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: var(--card); box-shadow: 0 4px 14px rgba(0, 0, 0, .14), 0 0 0 1px var(--line); white-space: nowrap; }
+.pk-grip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: grab; }
+.pk-order .mini { padding: 3px 9px; }
+body.admin .pkg[draggable] { cursor: grab; }
+.pkg.dragging { opacity: .45; transform: scale(.97); }
+.pkg.drop-to { box-shadow: 0 0 0 2px var(--accent), var(--shadow-lg); }
+
+/* HP: bar bawah kaca transparan ala iOS */
+@media (max-width: 760px) {
+  .appbar { background: color-mix(in srgb, var(--card) 62%, transparent); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .5), 0 0 0 .5px var(--line), 0 10px 30px rgba(0, 0, 0, .12); border-radius: 26px; }
+  [data-theme='dark'] .appbar { background: rgba(40, 40, 44, .55); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12), 0 10px 30px rgba(0, 0, 0, .4); }
+  .ab-i.on svg { filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--accent) 40%, transparent)); }
+
+  /* pop-up paket: sheet hampir layar penuh, rapi */
+  .sheet-back { background: rgba(0, 0, 0, .5); }
+  .sheet { height: calc(100svh - 18px); max-height: none; border-radius: 26px 26px 0 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet::before { content: ''; position: sticky; top: 0; z-index: 6; display: block; flex: none; width: 38px; height: 5px; margin: 8px auto -13px; border-radius: 99px; background: rgba(255, 255, 255, .85); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+  .sheet-media { flex: none; aspect-ratio: 4 / 3.4; max-height: 52svh; border-radius: 0; }
+  .sheet-media:has(.sm-slide.is-vid.on) { aspect-ratio: 4 / 5; max-height: 60svh; }
+  .sheet .close { position: fixed; top: calc(18px + 12px); right: 12px; background: rgba(0, 0, 0, .4); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .sheet-body { padding: 20px 20px calc(28px + env(safe-area-inset-bottom)); }
+  .sheet .pkg-name { font-size: 26px; margin: 2px 0 6px; }
+  .sheet .pkg-price.big .val { font-size: 38px; }
+  .sheet ul { gap: 9px; }
+  .sheet li { font-size: 14px; }
+  .addon { font-size: 13.5px; padding: 10px 12px; }
+  .sheet .btn-block { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); margin-top: 18px; }
+
+  /* CTA + footer HP */
+  #kontak { padding-bottom: 20px; }
+  .cta-card { padding: 24px 20px; gap: 20px; }
+  .cta-card .h2 { font-size: 24px; }
+  .cta-copy { gap: 12px; }
+  .cta-card .hero-actions { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .cta-card .hero-actions .btn { padding: 0 16px; font-size: 13.5px; }
+  .apps { gap: 18px; justify-content: flex-start; }
+  .app-ic { width: 54px; height: 54px; border-radius: 15px; }
+  .app-ic svg { width: 26px; height: 26px; }
+  .app small { font-size: 11px; }
+  .footer { padding: 4px 0 18px; }
+  .f-bottom { flex-direction: column; align-items: center; text-align: center; gap: 8px; padding-top: 18px; font-size: 12px; }
+  .f-brand { flex-direction: column; gap: 6px; align-items: center; }
+  .f-bottom .word { height: 12px; }
+}
+
 </style>
 </head>
 <body>
@@ -1914,6 +1976,7 @@ window.HALONA_DEFAULT_CONTENT = {
     doc: I('<path d="M6.5 3.5h7l4 4v11.5a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M13.5 3.5v4h4M8.5 12.5h7M8.5 16h5"/>', 22, 1.8),
     play: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+    grip: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
     chevL: I('<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', 16, 2.2),
     right: I('<path d="M4.5 12h15M13.5 6l6 6-6 6"/>', 24),
     check: `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" class="ic-check"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.6 12.4 3 2.9 5.8-6.1" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -1975,7 +2038,9 @@ window.HALONA_DEFAULT_CONTENT = {
   }
   const isOff = (v) => v === false || /^(false|tidak|no|0)$/i.test(String(v ?? '').trim());
   const packages = () => {
-    const list = PK.filter((r) => !isOff(r.tampil)).map(normPkg).sort((a, b) => (a.order || 999) - (b.order || 999) || a.i - b.i);
+    let list = PK.filter((r) => !isOff(r.tampil)).map(normPkg).sort((a, b) => (a.order || 999) - (b.order || 999) || a.i - b.i);
+    const ord = Array.isArray(C && C.pkgOrder) ? C.pkgOrder : [];
+    if (ord.length) { const pos = (p) => { const j = ord.indexOf(String(p.id)); return j < 0 ? 1e6 + list.indexOf(p) : j; }; list = list.slice().sort((a, b) => pos(a) - pos(b)); }
     const n = {}; list.forEach((p) => { p.k = n[p.cat] = (n[p.cat] ?? -1) + 1; });   // urutan dalam kategori (untuk foto otomatis)
     return list;
   };
@@ -2185,7 +2250,8 @@ window.HALONA_DEFAULT_CONTENT = {
     const im = pkgImg(p);
     const catT = (cats().find((c) => c.id === p.cat) || {}).title || '';
     return `
-    <article class="pkg ${p.highlight ? 'highlight' : ''} rv" style="--d:${i % 4};view-transition-name:pk-${i}" data-pkg="${i}" data-cat="${esc(p.cat)}" ${hidden ? 'hidden' : ''} tabindex="0">
+    <article class="pkg ${p.highlight ? 'highlight' : ''} rv" style="--d:${i % 4};view-transition-name:pk-${i}" data-pkg="${i}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}" ${hidden ? 'hidden' : ''} tabindex="0" ${admin ? 'draggable="true"' : ''}>
+      ${admin ? `<div class="pk-order a-only"><span class="pk-grip" title="Tarik untuk memindah">${ICON.grip} Geser</span><button class="mini" data-action="pkgmove" data-id="${esc(p.id)}" data-d="-1" aria-label="Pindah ke depan">◀</button><button class="mini" data-action="pkgmove" data-id="${esc(p.id)}" data-d="1" aria-label="Pindah ke belakang">▶</button></div>` : ''}
       <div class="pkg-media img-slot">
         <img data-img="${im.path}" src="${esc(im.src)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="800" height="600">
         <span class="pkg-type">${typeIcon(p.type)}${esc(p.type)}</span>
@@ -2253,10 +2319,11 @@ window.HALONA_DEFAULT_CONTENT = {
     const vids = videoList().map((v, vi) => (v.type === 'video' ? { ...v, type: 'vfile', vi } : { ...v, vi }));
     return { autoG, gImgs, items: [...vids, ...gImgs.filter((u) => !isVideo(u)).map((src, i) => ({ type: 'img', src, gi: i }))] };
   }
-  const GAL_N = 6; let galOpen = false;
+  const GAL_N = 6; let galOpen = false; let galTab = 'foto';
+  const galTabItems = () => { const g = galleryItems(); const v = g.items.filter((x) => x.type !== 'img'); const f = g.items.filter((x) => x.type === 'img'); return { ...g, vids: v, fotos: f, items: galTab === 'video' && v.length ? v : f }; };
   function renderGallery() {
     const G = C.gallery;
-    const { autoG, items } = galleryItems();
+    const { autoG, items, vids, fotos } = galTabItems(); const vt0 = galTab === 'video' && vids.length;
     const ig = String(C.contact.instagram || '').replace(/^@/, '');
     return `
     <section class="section" id="galeri" style="padding-top:20px"><div class="wrap">
@@ -2265,8 +2332,12 @@ window.HALONA_DEFAULT_CONTENT = {
         <h2 class="h2 rv" ${ER('gallery.title')}>${rich(G.title)}</h2>
         ${ig ? `<a class="link-arrow right rv" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">Lihat <b>Instagram</b> ${ICON.arrow}</a>` : '<span></span>'}
       </div>
-      <div class="mosaic">
-        ${items.map((it, i) => {
+      ${vids.length && !admin ? `<div class="gal-tabs rv" role="tablist">
+        <button class="gt ${!vt0 ? 'on' : ''}" data-action="galtab" data-t="foto" role="tab">${ICON.photo}<span>Foto</span><small>${fotos.length}</small></button>
+        <button class="gt ${vt0 ? 'on' : ''}" data-action="galtab" data-t="video" role="tab">${ICON.play}<span>Video</span><small>${vids.length}</small></button>
+      </div>` : ''}
+      <div class="mosaic ${vt0 ? 'is-video' : ''}">
+        ${(admin ? [...vids, ...fotos] : items).map((it, i) => {
           const more = i >= GAL_N && !galOpen && !admin ? 'more' : '';
           if (it.type === 'vfile') return `<figure class="vlink rv ${more}" style="--d:${i % 3}" ${admin ? '' : `data-action="lb" data-i="${i}" role="button" tabindex="0"`}><span class="vl-bg"></span>${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="vl-play">${ICON.play}</span></figure>`;
           if (it.type === 'link') return `<figure class="vlink rv ${more} ${it.vertical ? 'vert' : ''}" style="--d:${i % 3}" ${admin ? '' : `data-action="lb" data-i="${i}" role="button" tabindex="0"`}>
@@ -2467,6 +2538,32 @@ window.HALONA_DEFAULT_CONTENT = {
     });
   }
   window.addEventListener('scroll', onScroll, { passive: true });
+  // admin: atur urutan kartu paket (tarik, atau tombol ◀ ▶), tersimpan di C.pkgOrder
+  function movePkg(id, beforeId, delta) {
+    const ids = packages().map((p) => String(p.id));
+    const from = ids.indexOf(String(id)); if (from < 0) return;
+    const cat = (packages()[from] || {}).cat;
+    ids.splice(from, 1);
+    if (delta) {
+      const same = packages().filter((p) => p.cat === cat).map((p) => String(p.id));
+      const k = same.indexOf(String(id)) + delta; if (k < 0 || k >= same.length) { ids.splice(from, 0, String(id)); return; }
+      const target = same[k]; const t = ids.indexOf(target);
+      ids.splice(delta > 0 ? t + 1 : t, 0, String(id));
+    } else { const t = ids.indexOf(String(beforeId)); ids.splice(t < 0 ? ids.length : t, 0, String(id)); }
+    C.pkgOrder = ids; rerender(); refreshBar(); toast('Urutan paket diubah. Jangan lupa Simpan.');
+  }
+  let dragId = null;
+  document.addEventListener('dragstart', (e) => { const c = admin && e.target.closest && e.target.closest('.pkg[draggable]'); if (!c) return; dragId = c.dataset.id; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch (_) {} });
+  document.addEventListener('dragend', () => { dragId = null; $$('.pkg.dragging, .pkg.drop-to').forEach((c) => c.classList.remove('dragging', 'drop-to')); });
+  document.addEventListener('dragover', (e) => { if (!dragId) return; const c = e.target.closest && e.target.closest('.pkg'); if (!c || c.dataset.id === dragId) return; e.preventDefault(); $$('.pkg.drop-to').forEach((x) => x !== c && x.classList.remove('drop-to')); c.classList.add('drop-to'); });
+  document.addEventListener('drop', (e) => {
+    if (!dragId) return; const c = e.target.closest && e.target.closest('.pkg'); if (!c) return; e.preventDefault();
+    const r = c.getBoundingClientRect(); const after = (e.clientX - r.left) > r.width / 2;
+    const ids = packages().map((p) => String(p.id)); const j = ids.indexOf(c.dataset.id);
+    const before = after ? ids[j + 1] : c.dataset.id; const id = dragId; dragId = null;
+    movePkg(id, before === id ? ids[j + 2] : before, 0);
+  });
+
   // klik menu: judul bagian pas di bawah navbar
   const scrollToId = (id, smooth = true) => {
     if (id === 'top' || !id) { window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' }); return; }
@@ -2754,7 +2851,8 @@ window.HALONA_DEFAULT_CONTENT = {
       vt(() => $$('.pkg').forEach((c) => { c.hidden = activeTab !== 'all' && c.dataset.cat !== activeTab; c.classList.add('in'); }));
       return;
     }
-    if (act === 'lb') { openLightbox(galleryItems().items, +a.dataset.i); return; }
+    if (act === 'lb') { openLightbox(admin ? galleryItems().items : galTabItems().items, +a.dataset.i); return; }
+    if (act === 'galtab') { if (galTab === a.dataset.t) return; galTab = a.dataset.t; galOpen = false; const y = window.scrollY; const sec = $('#galeri'); if (sec) { const tmp = document.createElement('div'); tmp.innerHTML = renderGallery(); sec.replaceWith(tmp.firstElementChild); afterRender(); window.scrollTo(0, y); } return; }
     if (act === 'notesmore') {
       notesOpen = !notesOpen; const box = a.closest('.notes-box'); box.classList.toggle('open', notesOpen);
       a.innerHTML = (notesOpen ? 'Tutup' : `Lihat semua (${C.notes.items.length})`) + ' ' + ICON.chev;
@@ -2770,6 +2868,7 @@ window.HALONA_DEFAULT_CONTENT = {
     if (act === 'acc') { a.closest('.acc').classList.toggle('open'); return; }
     if (act === 'logo') { e.preventDefault(); if (admin) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } openPin(); return; }
     if (!admin) return;
+    if (act === 'pkgmove') { e.stopPropagation(); movePkg(a.dataset.id, null, +a.dataset.d); return; }
     if (act === 'addoncat') {
       const a = C.addons[+e.target.closest('[data-action]').dataset.i]; const c = e.target.closest('[data-action]').dataset.c;
       const cs = list(a.cats); a.cats = (cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c]).join(', ');
