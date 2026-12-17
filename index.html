@@ -618,6 +618,47 @@ video[data-img] { display: block; max-width: 100%; }
 .aa-price { font-weight: 600; min-width: 110px; }
 .aa-cats { display: flex; gap: 4px; }
 
+/* ===== v9 ===== */
+/* huruf ber-ekor (g, y, p) tidak terpotong pada teks gradasi */
+.hl, .hl .ch, .morph-word { padding-bottom: .16em; margin-bottom: -.16em; }
+.morph-wrap { padding-bottom: .16em; margin-bottom: -.16em; vertical-align: baseline; }
+/* tab kategori menempel di bawah navbar saat scroll */
+.tabs { position: sticky; top: 76px; z-index: 40; background: color-mix(in srgb, var(--bg) 70%, var(--panel-2)); transition: box-shadow .3s; }
+.tabs.stuck { box-shadow: 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 1px var(--line); }
+#paket .pkg-grid { scroll-margin-top: 140px; }
+/* detail paket: tanpa morph, pop ringan */
+.sheet-back { animation: fade .22s ease both; }
+.sheet { animation: sheetIn .34s cubic-bezier(.22, 1, .36, 1) both; will-change: transform, opacity; }
+.sheet-back.out { animation: fadeOut .24s ease forwards; }
+.sheet-back.out .sheet { animation: sheetOut .24s ease forwards; }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes sheetOut { to { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes fadeOut { to { opacity: 0; } }
+.pkg.tap { transform: scale(.97); transition: transform .18s ease; }
+.sheet li, .addon { animation-duration: .4s; }
+@media (max-width: 760px) {
+  @keyframes sheetIn { from { transform: translateY(100%); } }
+  @keyframes sheetOut { to { transform: translateY(100%); } }
+  .sheet { animation-duration: .36s; }
+}
+@media (max-width: 640px) {
+  .tabs { top: 74px; width: 100%; justify-content: space-between; }
+  .tab { padding: 8px 10px; font-size: 13px; flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-back { animation: none; } }
+@media (max-width: 640px) {
+  .tab { white-space: nowrap; padding: 8px 6px; font-size: 12.5px; letter-spacing: -.01em; }
+}
+@media (max-width: 360px) { .tab { font-size: 11.5px; padding: 8px 4px; } }
+/* mobile: kartu paket bisa digeser ke samping, bukan daftar panjang */
+@media (max-width: 640px) {
+  .pkg-grid { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 6px 16px 22px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .pkg-grid::-webkit-scrollbar { display: none; }
+  .pkg { flex: 0 0 84%; scroll-snap-align: center; }
+  .pkg:hover { transform: none; }
+  .pkg-media { aspect-ratio: 16 / 11; }
+}
+
 </style>
 </head>
 <body>
@@ -638,7 +679,7 @@ window.HALONA_CONFIG = {
   // Kosong = "Mode Demo": perubahan hanya tersimpan di browser ini, PIN demo 232300.
   SUPABASE_URL: 'https://lknneqgrjnmryrfskovq.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_NDWEp8PrNB1tHhCUes2dtQ_bUt8tgL5',
-  ADMIN_EMAIL: 'admin@halona.id',
+  ADMIN_EMAIL: 'halonagraduations@gmail.com',
 
   STORAGE_BUCKET: 'halona-photos',
   CONTENT_ROW_ID: 'main',
@@ -1463,17 +1504,30 @@ window.HALONA_DEFAULT_CONTENT = {
   const LS_VA = 'halona-vault-auto-v1';
   let VAT = {};   // thumbnail per folder (untuk hero, lebih ringan)
   let VA = (() => { try { if (!(window.HALONA_CONFIG || {}).SUPABASE_URL || !(window.HALONA_CONFIG || {}).SUPABASE_ANON_KEY) { localStorage.removeItem(LS_VA); return {}; } return JSON.parse(localStorage.getItem(LS_VA) || '{}'); } catch (_) { return {}; } })();
-  const AUTO_FOLDERS = ['Hero', 'Galeri', 'Personal', 'Couple', 'Group'];
+  const AUTO_FOLDERS = ['Hero', 'Galeri', 'Personal', 'Couple', 'Group', 'Lainnya'];
+  const LS_POOL = 'halona-vault-pool-v1';
+  let POOL = (() => { try { return JSON.parse(localStorage.getItem(LS_POOL) || '[]'); } catch (_) { return []; } })(); // [{u: full, t: thumb}] foto saja, acak
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const isDummy = (u) => !u || /picsum\.photos|unsplash\.com\/random/.test(String(u));
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const poolAt = (n, thumb) => (POOL.length ? (thumb ? POOL[n % POOL.length].t : POOL[n % POOL.length].u) : BLANK);
+  const real = (u, n, thumb) => (isDummy(u) ? poolAt(n, thumb) : u);
   const autoOn = (k) => !C.autoVault || C.autoVault[k] !== false;
   const autoList = (k, folder) => (autoOn(k) && VA[folder] && VA[folder].length ? VA[folder] : null);
   const catFolder = (c) => (/couple/i.test(c.id || '') ? 'Couple' : /group/i.test(c.id || '') ? 'Group' : 'Personal');
   async function loadVault() {
     if (!window.HalonaVault || (!DEMO && !sb)) return;
-    const next = {};
+    const next = {}; const pics = [];
     await Promise.all(AUTO_FOLDERS.map(async (f) => {
-      try { const fs = await HalonaVault.store.files(f); next[f] = fs.map((x) => x.url); VAT[f] = fs.map((x) => (x.video ? x.url : x.thumb || x.url)); } catch (_) { next[f] = VA[f] || []; }
+      try {
+        const fs = await HalonaVault.store.files(f); next[f] = fs.map((x) => x.url); VAT[f] = fs.map((x) => (x.video ? x.url : x.thumb || x.url));
+        fs.forEach((x) => { if (!x.video) pics.push({ u: x.url, t: x.thumb || x.url }); });
+      } catch (_) { next[f] = VA[f] || []; }
     }));
-    const changed = JSON.stringify(next) !== JSON.stringify(VA);
+    const key = (a) => a.map((x) => x.u).sort().join('|');
+    const poolChanged = key(pics) !== key(POOL);
+    if (poolChanged) { POOL = shuffle(pics); if (!DEMO) { try { localStorage.setItem(LS_POOL, JSON.stringify(POOL)); } catch (_) {} } }
+    const changed = poolChanged || JSON.stringify(next) !== JSON.stringify(VA);
     VA = next; if (!DEMO) { try { localStorage.setItem(LS_VA, JSON.stringify(VA)); } catch (_) {} }
     if (changed) rerender();
   }
@@ -1485,6 +1539,7 @@ window.HALONA_DEFAULT_CONTENT = {
       return arr.length ? { ...c, image: arr[(n - 1) % arr.length], autoImg: f } : c;
     });
   };
+  POOL = shuffle(POOL);
   const cats = () => C.categories || [];
   const autoBtn = (folder) => `<button class="img-edit" data-action="vaultfolder" data-folder="${folder}">${ICON.imgEdit} Folder ${folder}</button>`;
   const app = document.getElementById('app');
@@ -1685,12 +1740,12 @@ window.HALONA_DEFAULT_CONTENT = {
     const h = C.hero;
     const words = list(h.morphWords);
     const title = admin ? rich(h.title) : rich(h.title).replace('{morph}', `<span class="morph-wrap"><span class="morph-word">${esc(words[0] || '')}</span></span>`);
-    const autoH = autoList('hero', 'Hero');
-    const imgs = autoH ? (VAT.Hero && VAT.Hero.length ? VAT.Hero : autoH).slice(0, 10) : (h.images || []);
+    const heroAuto = autoOn('hero');
+    const imgs = heroAuto ? (POOL.length ? POOL.slice(0, 10).map((x) => x.t) : []) : (h.images || []).map((u, i) => real(u, i, true));
     const card = (src, gi, k) => `
       <div class="ph-card img-slot">
-        <img data-img="${autoH ? 'auto.Hero.' : 'hero.images.'}${gi}" src="${esc(src)}" alt="" loading="${k < 2 ? 'eager' : 'lazy'}" decoding="async" width="520" height="680">
-        ${admin ? (autoH ? autoBtn('Hero') : imgSlotBtn('hero.images.' + gi) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px" data-action="del" data-path="hero.images" data-i="${gi}">✕</button>`) : ''}
+        <img data-img="${heroAuto ? 'auto.Hero.' : 'hero.images.'}${gi}" src="${esc(src)}" alt="" loading="${k < 2 ? 'eager' : 'lazy'}" decoding="async" width="520" height="680">
+        ${admin ? (heroAuto ? autoBtn('Hero') : imgSlotBtn('hero.images.' + gi) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px" data-action="del" data-path="hero.images" data-i="${gi}">✕</button>`) : ''}
       </div>`;
     const col = (off, cls) => {
       const items = imgs.map((src, gi) => [src, gi]).filter(([, gi]) => gi % 2 === off).map(([src, gi], k) => card(src, gi, k));
@@ -1709,7 +1764,7 @@ window.HALONA_DEFAULT_CONTENT = {
         </div>
       </div>
       <div class="cols rv" style="--d:1">${col(0, '')}${col(1, 'down')}</div>
-      ${admin ? `<div class="a-only" style="grid-column:1/-1;justify-content:flex-end;align-items:center">${autoH ? '<span style="font-size:12px;opacity:.7;margin-right:8px">Foto diambil otomatis dari folder Hero di brankas</span><button class="mini solid" data-action="vaultfolder" data-folder="Hero">Kelola folder Hero</button>' : '<button class="mini solid" data-action="add" data-path="hero.images" data-tpl="image">+ foto hero</button>'}</div>` : ''}
+      ${admin ? `<div class="a-only" style="grid-column:1/-1;justify-content:flex-end;align-items:center">${heroAuto ? '<span style="font-size:12px;opacity:.7;margin-right:8px">Slideshow mengambil foto acak dari seluruh brankas</span><button class="mini solid" data-action="vaultfolder" data-folder="Hero">Kelola folder Hero</button>' : '<button class="mini solid" data-action="add" data-path="hero.images" data-tpl="image">+ foto hero</button>'}</div>` : ''}
     </div></section>`;
   }
 
@@ -1783,10 +1838,11 @@ window.HALONA_DEFAULT_CONTENT = {
   function pkgImg(p) {
     const key = pkKey(p); const path = 'pkgImages.' + key;
     const custom = C.pkgImages && C.pkgImages[key];
-    if (custom) return { src: custom, path };
+    if (custom && !isDummy(custom)) return { src: custom, path };
     const arr = autoOn('categories') ? (VA[catFolder({ id: p.cat })] || []) : [];
     if (arr.length) return { src: arr[p.k % arr.length], path };
-    return { src: `https://picsum.photos/seed/halona-pkg-${encodeURIComponent(key)}/800/600`, path };
+    const n = packages().findIndex((x) => x.id === p.id);
+    return { src: poolAt(Math.max(0, n), false), path };
   }
 
   function renderPkg(p, i) {
@@ -1835,7 +1891,8 @@ window.HALONA_DEFAULT_CONTENT = {
   const GAL_N = 6; let galOpen = false;
   function renderGallery() {
     const G = C.gallery;
-    const autoG = (autoList('gallery', 'Galeri') || null) && autoList('gallery', 'Galeri').slice(0, 40);
+    const autoG = autoOn('gallery') ? ((VA.Galeri && VA.Galeri.length) ? VA.Galeri : POOL.map((x) => x.u)).slice(0, 40) : null;
+    const gImgs = autoG || (G.images || []).map((u, i) => real(u, i + 10, false));
     const ig = String(C.contact.instagram || '').replace(/^@/, '');
     return `
     <section class="section" id="galeri" style="padding-top:20px"><div class="wrap">
@@ -1845,10 +1902,10 @@ window.HALONA_DEFAULT_CONTENT = {
         ${ig ? `<a class="link-arrow right rv" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">Lihat <b>Instagram</b> ${ICON.arrow}</a>` : '<span></span>'}
       </div>
       <div class="mosaic">
-        ${(autoG || G.images).map((src, i) => `<figure class="img-slot rv ${i >= GAL_N && !galOpen && !admin ? 'more' : ''}" style="--d:${i % 3}"><img data-img="${autoG ? 'auto.Galeri.' : 'gallery.images.'}${i}" src="${esc(src)}" alt="" loading="lazy" decoding="async" width="600" height="760">
+        ${gImgs.map((src, i) => `<figure class="img-slot rv ${i >= GAL_N && !galOpen && !admin ? 'more' : ''}" style="--d:${i % 3}"><img data-img="${autoG ? 'auto.Galeri.' : 'gallery.images.'}${i}" src="${esc(src)}" alt="" loading="lazy" decoding="async" width="600" height="760">
           ${admin ? (autoG ? autoBtn('Galeri') : imgSlotBtn('gallery.images.' + i) + `<button class="mini del a-only" style="position:absolute;right:10px;top:10px;background:#fff" data-action="del" data-path="gallery.images" data-i="${i}">✕</button>`) : ''}</figure>`).join('')}
       </div>
-      ${!admin && !galOpen && (autoG || G.images).length > GAL_N ? `<div class="gal-more"><button class="btn btn-soft" data-action="galmore">Lihat ${(autoG || G.images).length - GAL_N} lainnya ${ICON.chev}</button></div>` : ''}
+      ${!admin && !galOpen && gImgs.length > GAL_N ? `<div class="gal-more"><button class="btn btn-soft" data-action="galmore">Lihat ${gImgs.length - GAL_N} lainnya ${ICON.chev}</button></div>` : ''}
       ${admin ? `<div class="a-only" style="margin-top:12px;align-items:center;gap:8px">${autoG ? '<span style="font-size:12px;opacity:.7">Foto diambil otomatis dari folder Galeri di brankas (terbaru di depan)</span><button class="mini solid" data-action="vaultfolder" data-folder="Galeri">Kelola folder Galeri</button>' : '<button class="mini solid" data-action="add" data-path="gallery.images" data-tpl="image">+ foto galeri</button>'}</div>` : ''}
     </div></section>`;
   }
@@ -2041,6 +2098,7 @@ window.HALONA_DEFAULT_CONTENT = {
       stTick = false;
       const on = window.scrollY > 10;
       if (on !== navOn) { navOn = on; const nav = $('.nav'); if (nav) nav.classList.toggle('scrolled', on); }
+      const tb = $('.tabs'); if (tb) { const st = tb.getBoundingClientRect().top <= 80; if (st !== tb.classList.contains('stuck')) tb.classList.toggle('stuck', st); }
     });
   }
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -2098,34 +2156,21 @@ window.HALONA_DEFAULT_CONTENT = {
         </div>
       </div>`;
     upgradeVideos(back);
-    const sheet = back.querySelector('.sheet');
-    const sMedia = back.querySelector('.sheet-media');
-    const cMedia = card.querySelector('.pkg-media');
-    const name = card.style.viewTransitionName;
     const onKey = (e) => { if (e.key === 'Escape') close(); };
+    let closing = false;
     const close = () => {
+      if (closing) return; closing = true;
       document.removeEventListener('keydown', onKey);
-      document.documentElement.classList.remove('sheet-open');
-      const t = vt(() => {
-        sheet.style.viewTransitionName = ''; sMedia.style.viewTransitionName = ''; back.remove();
-        card.style.visibility = ''; card.classList.remove('opening');
-        card.style.viewTransitionName = 'pkg-sheet'; if (cMedia) cMedia.style.viewTransitionName = 'pkg-media';
-      });
-      const done = () => { card.style.viewTransitionName = name; if (cMedia) cMedia.style.viewTransitionName = ''; };
-      if (t) t.finished.finally(done); else done();
+      back.classList.add('out');
+      const done = () => { back.remove(); document.documentElement.classList.remove('sheet-open'); };
+      if (REDUCED) done(); else setTimeout(done, 260);
     };
     back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
     back.querySelector('.close').onclick = close;
     const tl = back.querySelector('[data-close-sheet]'); if (tl) tl.addEventListener('click', () => close());
-    card.classList.add('opening');
     document.addEventListener('keydown', onKey);
-    card.style.viewTransitionName = 'pkg-sheet'; if (cMedia) cMedia.style.viewTransitionName = 'pkg-media';
-    vt(() => {
-      card.style.viewTransitionName = name; if (cMedia) cMedia.style.viewTransitionName = '';
-      card.style.visibility = 'hidden';
-      sheet.style.viewTransitionName = 'pkg-sheet'; sMedia.style.viewTransitionName = 'pkg-media';
-      document.body.appendChild(back); document.documentElement.classList.add('sheet-open');
-    });
+    card.classList.add('tap'); setTimeout(() => card.classList.remove('tap'), 260);
+    document.body.appendChild(back); document.documentElement.classList.add('sheet-open');
   }
 
   /* ---------------- tema (morph lingkaran) ---------------- */
