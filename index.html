@@ -960,6 +960,16 @@ body.admin .pkg[draggable] { cursor: grab; }
   .f-bottom .word { height: 12px; }
 }
 
+/* v16: tab kategori aktif = biru tema */
+.tab-ind { background: var(--accent-grad); box-shadow: 0 6px 16px -6px var(--accent); }
+.tab.active { color: #fff; }
+.tab:focus { outline: none; }
+.tab:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 2px; }
+.gt.on { background: var(--accent-grad); color: #fff; box-shadow: 0 6px 16px -6px var(--accent); }
+.gt.on svg { color: #fff; }
+.gt.on small { background: rgba(255, 255, 255, .25); color: #fff; }
+.gt:focus { outline: none; }
+
 </style>
 </head>
 <body>
