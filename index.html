@@ -1140,7 +1140,7 @@ window.HALONA_CONFIG = {
   // --- Paket & harga dari spreadsheet (Google Apps Script, lihat apps-script/Code.gs) ---
   // Isi dengan URL /exec web app spreadsheet kamu.
   // Kosong = pakai daftar paket cadangan di default-content.js.
-  MANAGER_URL: '',
+  MANAGER_URL: 'https://script.google.com/macros/s/AKfycbx01zBivQ-OpyPUVjOapf7BOlPIakwlH7diTuzLCefqwMqrJsF2I2d37gd6xPDDs4eT/exec',   // web system (Apps Script), dibaca lewat ?action=public
 
   // --- Supabase (teks, foto, T&C, PIN admin) ---
   // Kosong = "Mode Demo": perubahan hanya tersimpan di browser ini, PIN demo 232300.
@@ -2038,7 +2038,7 @@ window.HALONA_DEFAULT_CONTENT = {
   const canVT = typeof document.startViewTransition === 'function' && !REDUCED && !window.matchMedia('(pointer: coarse)').matches;
 
   let sb = null, C = null, saved = null, admin = false, activeTab = 'personal';
-  let PK = FALLBACK_PK, pkSource = 'fallback', extraCats = [];
+  let PK = FALLBACK_PK, pkSource = 'fallback', extraCats = [], MADD = null;   // MADD = add-on dari web system
   /* ---- foto otomatis dari brankas: isi folder langsung tampil di website ---- */
   const LS_VA = 'halona-vault-auto-v1';
   let VAT = {};   // thumbnail per folder (untuk hero, lebih ringan)
@@ -2216,26 +2216,30 @@ window.HALONA_DEFAULT_CONTENT = {
   const isOff = (v) => v === false || /^(false|tidak|no|0)$/i.test(String(v ?? '').trim());
   const packages = () => {
     let list = PK.filter((r) => !isOff(r.tampil)).map(normPkg).sort((a, b) => (a.order || 999) - (b.order || 999) || a.i - b.i);
-    const ord = Array.isArray(C && C.pkgOrder) ? C.pkgOrder : [];
+    const ord = [];   // urutan kartu diatur di web system (tab Pricelist)
     if (ord.length) { const pos = (p) => { const j = ord.indexOf(String(p.id)); return j < 0 ? 1e6 + list.indexOf(p) : j; }; list = list.slice().sort((a, b) => pos(a) - pos(b)); }
     const n = {}; list.forEach((p) => { p.k = n[p.cat] = (n[p.cat] ?? -1) + 1; });   // urutan dalam kategori (untuk foto otomatis)
     return list;
   };
 
   async function loadPackages() {
-    try { const c = JSON.parse(localStorage.getItem(LS_PKG) || 'null'); if (c && c.length) { PK = c; pkSource = 'cache'; refreshPackages(); } } catch (_) {}
+    try { const c = JSON.parse(localStorage.getItem(LS_PKG) || 'null'); const ca = JSON.parse(localStorage.getItem(LS_PKG + '-addons') || 'null'); if (Array.isArray(ca)) MADD = ca; if (c && c.length) { PK = c; pkSource = 'cache'; refreshPackages(); } } catch (_) {}
     if (!CFG.MANAGER_URL) return;
     try {
-      const u = CFG.MANAGER_URL + (CFG.MANAGER_URL.includes('?') ? '&' : '?') + 'action=getPackages&t=' + Date.now();
+      const u = CFG.MANAGER_URL + (CFG.MANAGER_URL.includes('?') ? '&' : '?') + 'action=public&t=' + Date.now();
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 9000);
       const r = await fetch(u, { signal: ctl.signal }); clearTimeout(to);
       const j = await r.json();
       if (j && j.clients) { console.warn('Halona Manager mengirim data client. Pakai apps-script/Code.gs agar hanya paket yang dikirim.'); return; }
       if (j && Array.isArray(j.packages) && j.packages.length) {
-        PK = j.packages; pkSource = 'manager';
+        // hanya data pricelist yang dipakai (action=public tidak berisi data client)
+        PK = j.packages.map((p) => { const o = {}; ['id', 'nama', 'harga', 'desc', 'kategori', 'tipe', 'catatan', 'favorit', 'tampil', 'urutan'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; });
+        const same = JSON.stringify(PK) === localStorage.getItem(LS_PKG);
+        pkSource = 'manager';
+        try { const a = typeof j.addons === 'string' ? JSON.parse(j.addons || '[]') : j.addons; if (Array.isArray(a)) { MADD = a.filter((x) => x && x.name).map((x) => ({ name: String(x.name), price: String(x.price || ''), cats: String(x.cats || '') })); localStorage.setItem(LS_PKG + '-addons', JSON.stringify(MADD)); } } catch (_) {}
         if (Array.isArray(j.categories)) extraCats = j.categories.map((c) => ({ id: String(c.id), title: c.judul || c.id, subtitle: c.keterangan || '', image: '' }));
         localStorage.setItem(LS_PKG, JSON.stringify(PK));
-        refreshPackages();
+        if (!same) refreshPackages();   // tidak render ulang kalau isinya sama (layar tidak loncat)
       } else if (j && j.error) console.warn('Halona Manager:', j.error);
     } catch (err) { console.warn('Gagal ambil paket dari Halona Manager, pakai cache/cadangan.', err); }
   }
@@ -2373,12 +2377,12 @@ window.HALONA_DEFAULT_CONTENT = {
         <p class="lead rv" ${E('packagesIntro.subtitle')}>${esc(P.subtitle)}</p>
       </div>
       ${slideCtl()}
-      <div class="admin-note">🔒 Nama paket, harga, kategori & favorit diubah lewat Halona Manager / sheet <b>Pricelist</b>. Di sini kamu bisa ganti <b>foto kartu</b>, nama tab, dan teks lainnya.</div>
+      <div class="admin-note">🔒 Kartu paket, harga, urutan & add-on diatur di <b>web system → tab Pricelist</b>. Di sini kamu bisa ganti <b>foto kartu</b>, nama tab, dan teks lainnya.</div>
       <div class="tabs rv" role="tablist"><span class="tab-ind"></span>
         ${tabs.map((t) => `<button class="tab ${activeTab === t.id ? 'active' : ''}" data-action="tab" data-id="${esc(t.id)}" role="tab">${esc(t.title)}</button>`).join('')}
       </div>
       <p class="tab-desc">${curCat ? esc(curCat.subtitle || '') : ''}</p>
-      ${admin ? renderCatAdmin() + renderAddonAdmin() : ''}
+      ${admin ? renderCatAdmin() : ''}
       <div class="pkg-grid">${pk.map((p, i) => renderPkg(p, i)).join('')}</div>
       ${src ? `<div class="pkg-src">${src}</div>` : ''}
     </div></section>`;
@@ -2395,7 +2399,7 @@ window.HALONA_DEFAULT_CONTENT = {
   }
 
   // add-on: tampil di detail paket sesuai kategori
-  const addonsFor = (cat) => (C.addons || []).filter((a) => !a.cats || list(a.cats).map((x) => x.toLowerCase()).includes(cat));
+  const addonsFor = (cat) => ((MADD && MADD.length ? MADD : C.addons) || []).filter((a) => !a.cats || list(a.cats).map((x) => x.toLowerCase()).includes(cat));
   function renderAddonAdmin() {
     const A = C.addons || [];
     return `<div class="a-only addon-admin">
@@ -2430,8 +2434,7 @@ window.HALONA_DEFAULT_CONTENT = {
     const im = pkgImg(p);
     const catT = (cats().find((c) => c.id === p.cat) || {}).title || '';
     return `
-    <article class="pkg ${p.highlight ? 'highlight' : ''} rv" style="--d:${i % 4}" data-pkg="${i}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}" ${hidden ? 'hidden' : ''} tabindex="0" ${admin ? 'draggable="true"' : ''}>
-      ${admin ? `<div class="pk-order a-only"><span class="pk-grip" title="Tarik untuk memindah">${ICON.grip} Geser</span><button class="mini" data-action="pkgmove" data-id="${esc(p.id)}" data-d="-1" aria-label="Pindah ke depan">◀</button><button class="mini" data-action="pkgmove" data-id="${esc(p.id)}" data-d="1" aria-label="Pindah ke belakang">▶</button></div>` : ''}
+    <article class="pkg ${p.highlight ? 'highlight' : ''} rv" style="--d:${i % 4}" data-pkg="${i}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}" ${hidden ? 'hidden' : ''} tabindex="0">
       <div class="pkg-media img-slot">
         <img data-img="${im.path}" src="${esc(im.src)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="800" height="600">
         <span class="pkg-type">${typeIcon(p.type)}${esc(p.type)}</span>
