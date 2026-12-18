@@ -1126,6 +1126,31 @@ a, button, [data-action], .pkg, .tab, .pk { touch-action: manipulation; }
 .pkg-grid { overscroll-behavior-x: contain; }
 @media (max-width: 760px) { input, textarea, select { font-size: 16px !important; } }
 
+/* ===== v22: anti-zoom & anti-loncat (HP) ===== */
+/* elemen yang sudah tampil tidak dianimasikan ulang saat data baru masuk */
+.rv.rv-now { transition: none !important; }
+/* efek hover (zoom foto/kartu) hanya untuk mouse; di layar sentuh :hover "nyangkut" setelah disentuh/scroll */
+@media (hover: none), (pointer: coarse) {
+  .pkg:hover { transform: none; }
+  .pkg:hover .pkg-media img, .pkg:hover .pkg-media video,
+  .mosaic figure:hover img, .mosaic figure:hover video { transform: none; }
+  .app:hover .app-ic, .icon-btn:hover, .pkg:hover .pkg-foot .go, .mosaic figure:hover .vl-play { transform: none; }
+  .pkg-media img, .pkg-media video, .mosaic img, .mosaic video { transition: none; }
+  /* kartu tidak mengecil/membesar saat jari lewat untuk scroll */
+  .pkg:active, .mosaic figure:active { transform: none; }
+}
+/* browser tidak menggeser posisi scroll sendiri saat isi berubah */
+html { overflow-anchor: auto; }
+/* slideshow popup: geser + pudar saja, tanpa efek membesar */
+@keyframes smR { from { transform: translateX(6%); opacity: .4; } }
+@keyframes smL { from { transform: translateX(-6%); opacity: .4; } }
+/* HP: label lokasi di beranda tanpa blur di atas slideshow yang bergerak (lebih ringan di iPhone) */
+@media (max-width: 760px) {
+  body:not(.admin) .hero .badge { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0, 0, 0, .32); }
+  .col { will-change: auto; }
+}
+.pkg:focus:not(:focus-visible) { outline: none; }
+
 </style>
 </head>
 <body>
@@ -2080,9 +2105,20 @@ window.HALONA_DEFAULT_CONTENT = {
   }
   // jangan render ulang saat pengunjung sedang menggeser/scroll (bikin layar loncat di HP)
   let lastTouch = 0; ['touchstart', 'touchmove', 'wheel', 'scroll'].forEach((ev) => window.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
-  function idleRerender() {
-    if (admin || Date.now() - lastTouch > 1200) return rerender();
-    setTimeout(idleRerender, 600);
+  // render ulang hanya saat layar diam (tidak sedang disentuh/scroll, tidak ada popup terbuka)
+  const busy = () => !admin && (Date.now() - lastTouch < 1500 || !!$('.sheet-back, .lb, .pin-back, .modal-back'));
+  const idleQ = new Map();
+  function whenIdle(fn, key = fn) { clearTimeout(idleQ.get(key)); idleQ.delete(key); if (!busy()) return fn(); idleQ.set(key, setTimeout(() => whenIdle(fn, key), 700)); }
+  function idleRerender() { whenIdle(rerender); }
+  // ganti isi halaman tanpa loncat: tinggi halaman dikunci sementara, posisi scroll dikembalikan,
+  // dan animasi muncul (.rv) tidak diputar ulang
+  function keepScroll(swap) {
+    const y = window.scrollY, h = app.offsetHeight, live = !admin && !!app.querySelector('main');
+    if (live && h) app.style.minHeight = h + 'px';
+    swap();
+    if (live) $$('.rv', app).forEach((e) => e.classList.add('in', 'rv-now'));
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+    if (live) { clearTimeout(keepScroll.t); keepScroll.t = setTimeout(() => { app.style.minHeight = ''; }, 2500); }
   }
   const withAutoImg = (list) => {
     if (!autoOn('categories')) return list;
@@ -2244,17 +2280,20 @@ window.HALONA_DEFAULT_CONTENT = {
     } catch (err) { console.warn('Gagal ambil paket dari Halona Manager, pakai cache/cadangan.', err); }
   }
   function refreshPackages() {
-    const sec = $('#paket'); if (!sec || $('.sheet-back')) return;
-    sec.outerHTML = renderPackages();
+    if (busy()) return whenIdle(refreshPackages);
+    const sec = $('#paket'); if (!sec) return;
+    const g0 = $('.pkg-grid'); const gx = g0 ? g0.scrollLeft : 0;
+    keepScroll(() => { sec.outerHTML = renderPackages(); });
+    const g1 = $('.pkg-grid'); if (g1 && gx) g1.scrollLeft = gx;
     afterRender(true);
   }
 
   /* ---------------- render ---------------- */
   function render() {
-    const y = window.scrollY; const g0 = $('.pkg-grid'); const gx = g0 ? g0.scrollLeft : 0;
+    const g0 = $('.pkg-grid'); const gx = g0 ? g0.scrollLeft : 0;
     document.body.classList.toggle('admin', admin);
     if (!cats().some((c) => c.id === activeTab)) activeTab = (cats()[0] || {}).id || 'all';
-    app.innerHTML = `
+    keepScroll(() => { app.innerHTML = `
       <div class="page">
         ${renderNav()}
         <main>
@@ -2269,8 +2308,7 @@ window.HALONA_DEFAULT_CONTENT = {
         </main>
         ${sec('footer', renderFooter)}
       </div>
-      ${admin ? renderAdminBar() : renderAppBar()}`;
-    window.scrollTo(0, y);
+      ${admin ? renderAdminBar() : renderAppBar()}`; });
     const g1 = $('.pkg-grid'); if (g1 && gx) g1.scrollLeft = gx;
     afterRender();
   }
@@ -3185,7 +3223,7 @@ window.HALONA_DEFAULT_CONTENT = {
       if (data && data.data && data.data.version >= 2) {
         const fresh = migrate(fillDefaults(data.data, DEFAULT)); const s = JSON.stringify(fresh);
         localStorage.setItem(LS_CACHE, s);
-        if (s !== saved && !admin) { C = fresh; saved = s; applyLook(); render(); }
+        if (s !== saved && !admin) { C = fresh; saved = s; applyLook(); whenIdle(() => { if (!admin) render(); }, 'content'); }
       }
     } catch (err) { console.warn('Gagal memuat dari Supabase, memakai cache/default.', err); }
   }
